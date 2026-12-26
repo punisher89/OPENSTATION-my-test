@@ -482,6 +482,7 @@ if(OPENSTATION_BUILD_TESTS)
             src/assistant/giga_ezh_spotter.cpp
             src/assistant/giga_am_asr.cpp
             src/net/http_client.cpp
+            src/system/station_helpers.cpp
             src/assistant/wake_word.cpp
             src/pulsar/pulsar_lan.cpp
             src/pulsar/pulsar_wake.cpp
@@ -500,6 +501,7 @@ if(OPENSTATION_BUILD_TESTS)
             tests/plugin_manager_test.cpp
             src/plugins/plugin_manager.cpp
             src/net/http_client.cpp
+            src/system/station_helpers.cpp
         )
         target_link_libraries(plugin_manager_test PRIVATE mbedtls mbedx509 mbedcrypto Threads::Threads)
 
@@ -507,6 +509,7 @@ if(OPENSTATION_BUILD_TESTS)
             tests/plugin_install_regression_test.cpp
             src/plugins/plugin_manager.cpp
             src/net/http_client.cpp
+            src/system/station_helpers.cpp
         )
         target_link_libraries(plugin_install_regression_test PRIVATE mbedtls mbedx509 mbedcrypto Threads::Threads)
 
@@ -514,6 +517,7 @@ if(OPENSTATION_BUILD_TESTS)
             tests/plugin_host_test.cpp
             src/plugins/plugin_manager.cpp
             src/net/http_client.cpp
+            src/system/station_helpers.cpp
         )
         target_link_libraries(plugin_host_test PRIVATE mbedtls mbedx509 mbedcrypto Threads::Threads)
 
@@ -523,6 +527,7 @@ if(OPENSTATION_BUILD_TESTS)
             src/plugins/live_personas_plugin.cpp
             src/plugins/alerts_plugin.cpp
             src/net/http_client.cpp
+            src/system/station_helpers.cpp
         )
         target_link_libraries(plugins_integration_test PRIVATE mbedtls mbedx509 mbedcrypto Threads::Threads)
 
@@ -531,6 +536,7 @@ if(OPENSTATION_BUILD_TESTS)
             src/plugins/dsp_plugin.cpp
             src/plugins/plugin_manager.cpp
             src/net/http_client.cpp
+            src/system/station_helpers.cpp
         )
         target_link_libraries(dsp_plugin_test PRIVATE mbedtls mbedx509 mbedcrypto Threads::Threads)
 
@@ -538,6 +544,7 @@ if(OPENSTATION_BUILD_TESTS)
             tests/internet_radio_test.cpp
             src/net/internet_radio.cpp
             src/net/http_client.cpp
+            src/system/station_helpers.cpp
         )
         target_link_libraries(internet_radio_test PRIVATE mbedtls mbedx509 mbedcrypto Threads::Threads)
 
