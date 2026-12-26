@@ -3653,6 +3653,28 @@
     }
   }
 
+  if (!isMidi && $("scrMode") && $("scrText")) {
+    const mode = $("scrMode");
+    const phrase = "ПЭПЭ ★ ШНЕЙНОЕ ★ ВАТАФА ★";
+    const label = document.createElement("label");
+    const toggle = document.createElement("input");
+    toggle.type = "checkbox";
+    label.style.cssText = "display:flex;align-items:center;gap:10px;margin:12px 0;font-weight:bold";
+    label.append(toggle, document.createTextNode("ГАНВЭСТ"));
+    mode.insertAdjacentElement("afterend", label);
+    const sync = () => { toggle.checked = mode.value === "text" && $("scrText").value === phrase; };
+    toggle.addEventListener("change", () => {
+      mode.value = toggle.checked ? "text" : "clock";
+      if (toggle.checked) $("scrText").value = phrase;
+      scheduleConfigPush("ledScreen");
+    });
+    mode.addEventListener("change", sync);
+    $("scrText").addEventListener("input", sync);
+    sync();
+    // Refresh after the existing asynchronous configuration loader.
+    setInterval(sync, 1000);
+  }
+
   [
     "ringColor", "ringSecColor", "ringAutoBrightness",
     "scrFace", "scrBackground", "scrGlitches", "scrEmotions", "scrEffects",
