@@ -314,6 +314,57 @@ class MainActivity : Activity() {
 
     // Root stage & multi-screen morph architecture
     private lateinit var rootFrame: FrameLayout
+    private var punisher: PunisherHome? = null
+
+    private fun updatePunisherTiles() {
+        val home = punisher ?: return
+        val targets = listOf(
+            "YouTube" to listOf("youtube", "smarttube"),
+            "Кинопоиск" to listOf("kinopoisk", "кинопоиск"),
+            "Jellyfin" to listOf("jellyfin"),
+            "Prowlarr" to listOf("prowlarr"),
+            "Торренты" to listOf("torrent", "торрент", "torrserve"),
+            "Браузер" to listOf("browser", "chrome", "firefox", "браузер")
+        )
+        home.tiles = targets.map { (name, keys) ->
+            val app = activeAppEntries.firstOrNull { entry ->
+                keys.any { entry.pkg.contains(it, true) || entry.label.contains(it, true) }
+            }
+            val icon = app?.icon?.constantState?.newDrawable(resources)?.mutate()
+                ?: requireNotNull(getDrawable(R.drawable.ic_hw_apps))
+            PunisherHome.Tile(name, icon) {
+                if (app != null) launchApp(app) else openAppsDrawer()
+            }
+        } + PunisherHome.Tile("Настройки", requireNotNull(getDrawable(R.drawable.ic_settings))) {
+            setPage(2, animate = false)
+        }
+    }
+
+    private fun configurePunisher(enabled: Boolean) {
+        punisher?.let { rootFrame.removeView(it) }
+        punisher = null
+        if (!enabled) return
+        val home = PunisherHome(this) { index ->
+            when (index) {
+                -1 -> setPage(1, animate = false)
+                -2 -> setPage(2, animate = false)
+                in 0..6 -> punisher?.tiles?.getOrNull(index)?.launch?.invoke()
+                in 7..9 -> if (latestMusicSnap.currentTrack == null) setPage(1, animate = false)
+                    else sendMusicAction(listOf("PREV", "PLAY_PAUSE", "NEXT")[index-7])
+                10 -> tvTopWeather.performClick()
+            }
+        }
+        punisher = home
+        home.setBackgroundResource(R.drawable.punisher_home)
+        home.music = latestMusicSnap
+        home.artwork = homeCoverBitmap
+        updatePunisherTiles()
+        rootFrame.addView(home, rootFrame.indexOfChild(heroOrbView) + 1, FrameLayout.LayoutParams(-1, -1))
+        home.visibility = if (currentPage == 0) View.VISIBLE else View.GONE
+        home.requestFocus()
+    }
+
+
     private lateinit var screensaverOverlay: SpatialScreensaverOverlay
     private lateinit var ivBg: ImageView
     private lateinit var shellCol: LinearLayout
@@ -753,7 +804,7 @@ class MainActivity : Activity() {
                 settleFromExternalAppIfNeeded()
                 btnHeroOrbClick.post {
                     if (currentPage == 0 && !appsDrawerOpen && !homeCustomOpen && !appContextOpen && !appInfoOpen) {
-                        btnHeroOrbClick.requestFocus()
+                        (punisher?.takeIf { it.isShown } ?: btnHeroOrbClick).requestFocus()
                     }
                 }
             }
@@ -904,7 +955,7 @@ class MainActivity : Activity() {
                 setPage(0, animate = true)
                 btnHeroOrbClick.post {
                     if (currentPage == 0 && !appsDrawerOpen && !homeCustomOpen && !appContextOpen && !appInfoOpen) {
-                        btnHeroOrbClick.requestFocus()
+                        (punisher?.takeIf { it.isShown } ?: btnHeroOrbClick).requestFocus()
                     }
                 }
             }
@@ -1028,6 +1079,10 @@ class MainActivity : Activity() {
             }
 
             // 2. Main 3-screen ergonomic navigation
+            if (currentPage == 0 && punisher != null && event.keyCode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_CENTER) {
+                punisher?.requestFocus()
+                return super.dispatchKeyEvent(event)
+            }
             if (currentPage == 0 && ::eqWidgetController.isInitialized && eqWidgetController.handleKeyEvent(event, currentFocus)) {
                 return true
             }
@@ -1087,7 +1142,7 @@ class MainActivity : Activity() {
                                     if (downWidget != null && downWidget !== btnHeroOrbClick) {
                                         downWidget.requestFocus()
                                     } else {
-                                        btnHeroOrbClick.requestFocus()
+                                        (punisher?.takeIf { it.isShown } ?: btnHeroOrbClick).requestFocus()
                                     }
                                     return true
                                 }
@@ -1140,11 +1195,11 @@ class MainActivity : Activity() {
                         KeyEvent.KEYCODE_DPAD_RIGHT -> {
                             if (currentPage == 0) {
                                 if (::wBtCard.isInitialized && cur === wBtCard) {
-                                    btnHeroOrbClick.requestFocus()
+                                    (punisher?.takeIf { it.isShown } ?: btnHeroOrbClick).requestFocus()
                                     return true
                                 }
                                 if (::eqWidgetController.isInitialized && eqWidgetController.isOwningFocus(cur)) {
-                                    btnHeroOrbClick.requestFocus()
+                                    (punisher?.takeIf { it.isShown } ?: btnHeroOrbClick).requestFocus()
                                     return true
                                 }
                                 if ((cur === btnHeroOrbClick || cur == null) &&
@@ -1181,7 +1236,7 @@ class MainActivity : Activity() {
                                 if ((::wWeatherCard.isInitialized && cur === wWeatherCard) ||
                                     (::wRemoteCard.isInitialized && cur === wRemoteCard)
                                 ) {
-                                    btnHeroOrbClick.requestFocus()
+                                    (punisher?.takeIf { it.isShown } ?: btnHeroOrbClick).requestFocus()
                                     return true
                                 }
                                 if (::eqWidgetController.isInitialized && eqWidgetController.isOwningFocus(cur)) {
@@ -1485,6 +1540,7 @@ class MainActivity : Activity() {
             layoutParams = FrameLayout.LayoutParams(dp(320), dp(320))
         }
         rootFrame.addView(heroOrbView)
+        configurePunisher(getPreferences(MODE_PRIVATE).getBoolean("punisher_home", false))
 
         rootFrame.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             applyPageVisuals(currentPagePos)
@@ -1608,7 +1664,7 @@ class MainActivity : Activity() {
         setPage(0, animate = false)
         btnHeroOrbClick.post {
             if (currentPage == 0 && !appsDrawerOpen && !homeCustomOpen && !appContextOpen && !appInfoOpen) {
-                btnHeroOrbClick.requestFocus()
+                (punisher?.takeIf { it.isShown } ?: btnHeroOrbClick).requestFocus()
             }
         }
     }
@@ -1800,11 +1856,11 @@ class MainActivity : Activity() {
                     if (::wBtCard.isInitialized && wBtCard.visibility == View.VISIBLE) {
                         wBtCard.requestFocus()
                     } else {
-                        btnHeroOrbClick.requestFocus()
+                        (punisher?.takeIf { it.isShown } ?: btnHeroOrbClick).requestFocus()
                     }
                     true
                 } else {
-                    btnHeroOrbClick.requestFocus()
+                    (punisher?.takeIf { it.isShown } ?: btnHeroOrbClick).requestFocus()
                     true
                 }
             }
@@ -3406,6 +3462,7 @@ class MainActivity : Activity() {
             exitReorderMode(showToast = false)
         }
         currentPage = clamped
+        punisher?.visibility = if (clamped == 0) View.VISIBLE else View.GONE
         updatePageTabs(clamped)
 
         // Drop the old end-listener first: cancel() would fire it and snap to the new page mid-slide
@@ -3501,7 +3558,7 @@ class MainActivity : Activity() {
     private fun focusPageControlDirect(idx: Int) {
         if (appsDrawerOpen || homeCustomOpen || appContextOpen || appInfoOpen) return
         when (idx) {
-            0 -> if (::btnHeroOrbClick.isInitialized) btnHeroOrbClick.requestFocus()
+            0 -> if (::btnHeroOrbClick.isInitialized) (punisher?.takeIf { it.isShown } ?: btnHeroOrbClick).requestFocus()
             1 -> if (::btnHomePlayPause.isInitialized) btnHomePlayPause.root.requestFocus()
             2 -> {
                 val firstApp = if (::appsGrid.isInitialized && appsGrid.childCount > 0) appsGrid.getChildAt(0) else null
@@ -4042,6 +4099,7 @@ class MainActivity : Activity() {
         )
         if (reorderingPkg != null && visible.none { it.pkg == reorderingPkg }) reorderingPkg = null
         activeAppEntries = visible
+        updatePunisherTiles()
 
         drawerTileViews.clear()
         screen1TileViews.clear()
@@ -4306,6 +4364,7 @@ class MainActivity : Activity() {
     // CLOCK, NETWORK & DAEMON TELEMETRY
     // -----------------------------------------------------------------------------------------
     private fun updateClock(force: Boolean = false) {
+        punisher?.refresh()
         val tz = TimeZone.getDefault()
         timeFmt.timeZone = tz
         shortDateFmt.timeZone = tz
@@ -4889,6 +4948,7 @@ class MainActivity : Activity() {
 
     private fun setHomeCoverArt(bmp: android.graphics.Bitmap?) {
         homeCoverBitmap = bmp
+        punisher?.artwork = bmp
         // Ambient page wash: a 16px copy of the cover stretched with filtering reads as a soft blur.
         val wash = try {
             bmp?.let { android.graphics.Bitmap.createScaledBitmap(it, 16, 16, true) }
@@ -4968,6 +5028,7 @@ class MainActivity : Activity() {
 
     private fun renderMusicSnapshot(snap: YmPlayerSnapshot, forceViews: Boolean = false) {
         latestMusicSnap = snap
+        punisher?.music = snap
         maybeOpenMusicTv(snap)
         updateMusicArtwork(snap.currentTrack)
         if (::screensaverOverlay.isInitialized && screensaverOverlay.isOpen) {
@@ -6502,6 +6563,14 @@ class MainActivity : Activity() {
         }
         actionsRow.addView(btnOpenMarket)
         actionsRow.addView(btnOpenDrawer)
+        actionsRow.addView(makeTextIconPill(R.drawable.ic_hw_display,
+            if (punisher == null) "Punisher" else "Стандарт", gold = false) {
+            val enable = punisher == null
+            closeHomeCustomizationMenu(immediate = true)
+            getPreferences(MODE_PRIVATE).edit().putBoolean("punisher_home", enable).apply()
+            configurePunisher(enable)
+            focusPageControlDirect(0)
+        }, LinearLayout.LayoutParams(-2, dp(36)).apply { marginEnd = dp(8) })
         actionsRow.addView(btnDone)
         panel.addView(actionsRow)
 
