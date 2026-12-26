@@ -1,4 +1,4 @@
-name: OTA Max 2.0.41 - package verification
+name: OTA Max 2.0.42 - package verification
 on:
   push:
     branches: [upstream-v2.0.40]
@@ -44,10 +44,13 @@ jobs:
           export GOOS=android GOARCH=arm64 CGO_ENABLED=1
           go build -tags netcgo -trimpath -ldflags "-s -w -buildid=" -o "$RUNNER_TEMP/openstation-ha-installer" .
 
+      - name: Check web UI syntax
+        run: node --check daemon/web_ui/app.js
+
       - name: Set OTA daemon version
         run: |
           grep -F 'kFirmwareVersion = "2.0.40"' daemon/src/main.cpp
-          sed -i 's/kFirmwareVersion = "2.0.40"/kFirmwareVersion = "2.0.41"/' daemon/src/main.cpp
+          sed -i 's/kFirmwareVersion = "2.0.40"/kFirmwareVersion = "2.0.42"/' daemon/src/main.cpp
 
       - name: Configure and build openstationd + bootlogod
         run: |
@@ -90,25 +93,25 @@ jobs:
           import json, pathlib, hashlib, subprocess, datetime
           out = pathlib.Path('ota-max')
           m = json.loads(pathlib.Path('firmware/manifest.json').read_text())
-          assert m['channel'] == 'max' and m['device'] == 'yandexstation_2' and m['version'] == '2.0.40'
+          assert m['channel'] == 'max' and m['device'] == 'yandexstation_2' and m['version'] == '2.0.41'
           for key, item in m['files'].items():
               p = out / item['fileName']
               if key != 'daemon':
-                  assert item['url'].startswith('https://github.com/Olegu621/OPENSTATION/releases/download/v2.0.40/')
+                  assert item['url'].startswith('https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.41/')
                   subprocess.run(['curl','--fail','--location','--retry','3','--output',str(p),item['url']],check=True)
                   assert p.stat().st_size == item['size']
                   assert hashlib.sha256(p.read_bytes()).hexdigest() == item['sha256']
               else:
                   item['size'] = p.stat().st_size
                   item['sha256'] = hashlib.sha256(p.read_bytes()).hexdigest()
-              item['url'] = 'https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.41/' + p.name
-          m['version'] = '2.0.41'
-          m['changelog'] = 'Исправления профиля устройства Max и веб-интерфейса.'
+              item['url'] = 'https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.42/' + p.name
+          m['version'] = '2.0.42'
+          m['changelog'] = 'Обновлён интерфейс умного дома. Добавлен режим ГАНВЭСТ с бегущей строкой и возвратом к часам.'
           m['buildTimeUtc'] = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
           (out/'manifest.json').write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: max-2.0.41-ota-verified-candidate
+          name: max-2.0.42-ota-verified-candidate
           path: ota-max/
           if-no-files-found: error
