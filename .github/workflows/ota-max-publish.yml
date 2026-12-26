@@ -38,5 +38,7 @@ jobs:
           test -x "$SIGNER"
           "$SIGNER" verify --print-certs ota/OpenStationLauncher.apk
           "$SIGNER" verify --print-certs ota/OpenStationIME.apk
-          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/tags/ota-permission-test-2.0.42 -f sha="$GITHUB_SHA"
-          echo "Current HEAD tag creation succeeded"
+          gh release create max-v2.0.42 ota/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "OpenStation Max 2.0.42" --notes "Обновлён интерфейс умного дома. Добавлен режим ГАНВЭСТ." --prerelease
+          mkdir -p /tmp/ota-release-check
+          gh release download max-v2.0.42 --repo "$GITHUB_REPOSITORY" --pattern manifest.json --dir /tmp/ota-release-check
+          cmp ota/manifest.json /tmp/ota-release-check/manifest.json
