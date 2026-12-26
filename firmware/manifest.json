@@ -4,46 +4,46 @@
   "channel": "max",
   "device": "yandexstation_2",
   "isBeta": false,
-  "version": "2.0.41",
+  "version": "2.0.42",
   "autonomous": true,
-  "changelog": "Исправления профиля устройства Max и веб-интерфейса.",
-  "buildTimeUtc": "2026-12-26T20:14:31Z",
+  "changelog": "Обновлён интерфейс умного дома. Добавлен режим ГАНВЭСТ с бегущей строкой и возвратом к часам.",
+  "buildTimeUtc": "2026-12-26T20:56:05Z",
   "files": {
     "daemon": {
       "fileName": "openstationd",
-      "size": 17931536,
-      "sha256": "5beb3369bf06081890ad26d425337aecf04e4032601b39674ffba06453049495",
-      "url": "https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.41/openstationd"
+      "size": 17937104,
+      "sha256": "5354beb41815d0e0b8451dcd4683fb618b8736351d2365712a983c00fa798b3e",
+      "url": "https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.42/openstationd"
     },
     "bootlogod": {
       "fileName": "bootlogod",
       "size": 672128,
       "sha256": "72340c7336b621b9d30aad82488745869b24f0c79fa384ffbf09f16b0970f1e2",
-      "url": "https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.41/bootlogod"
+      "url": "https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.42/bootlogod"
     },
     "launcher": {
       "fileName": "OpenStationLauncher.apk",
       "size": 30959702,
       "sha256": "1344cd1004212a63301fe227ccae6a3ce2b1be2835dfa3a4eff09215278954f6",
-      "url": "https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.41/OpenStationLauncher.apk"
+      "url": "https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.42/OpenStationLauncher.apk"
     },
     "ime": {
       "fileName": "OpenStationIME.apk",
       "size": 685999,
       "sha256": "ca8ee61a0757cb9a43abe0c93874cf8356ac483bedf02dc9a1766e867367157b",
-      "url": "https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.41/OpenStationIME.apk"
+      "url": "https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.42/OpenStationIME.apk"
     },
     "bootanimation": {
       "fileName": "bootanimation.zip",
       "size": 6709382,
       "sha256": "8fa9b41c8cefc5597c87f4bec33eb7dfa6889fea0b9a327ae6c8a3b4aa8c0b86",
-      "url": "https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.41/bootanimation.zip"
+      "url": "https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.42/bootanimation.zip"
     },
     "bootlogo": {
       "fileName": "logo.img",
       "size": 2252608,
       "sha256": "349bfd8074c83e7ddc8ef51bc88b9d3d93a3118871e1442866f1e82f17ffc444",
-      "url": "https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.41/logo.img"
+      "url": "https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.42/logo.img"
     }
   }
 }
