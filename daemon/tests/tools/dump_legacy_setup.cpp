@@ -477,6 +477,8 @@ json::Value project_known_additions(json::Value fresh, const Variant& v) {
         assert(pos != std::string::npos && prompt.find(phrase, pos + phrase.size()) == std::string::npos);
         prompt.replace(pos, phrase.size(), legacy);
     };
+    // Wake-word-only utterances must remain silent; verify the exact new instruction.
+    project_phrase("\nНе подтверждай обращение по имени голосом. Если услышала только своё имя, молча жди продолжения. На вопрос сразу отвечай по существу без приветствия и вводных фраз.\n");
     const auto fixed_now = legacy_setup::kFixedNow;
     project_phrase(" (часовой пояс: " + format_station_timezone_label(fixed_now) +
                    "; для локальной полуночи и периодов используй смещение " +
