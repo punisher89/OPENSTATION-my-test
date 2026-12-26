@@ -2814,6 +2814,7 @@
 
       if ($("scrMode")) $("scrMode").value = cfg.ledScreen?.mode || "clock";
       if ($("scrText")) $("scrText").value = cfg.ledScreen?.text || "OPEN STATION MAX";
+      $("ganvestMode")?.dispatchEvent(new Event("sync"));
       if ($("scrColor")) $("scrColor").value = "#ffffff";
       if ($("clockStyle") && cfg.ledScreen?.clockStyle) $("clockStyle").value = cfg.ledScreen.clockStyle;
       if ($("visualizerStyle")) {
@@ -3659,6 +3660,7 @@
     const label = document.createElement("label");
     const toggle = document.createElement("input");
     toggle.type = "checkbox";
+    toggle.id = "ganvestMode";
     label.style.cssText = "display:flex;align-items:center;gap:10px;margin:12px 0;font-weight:bold";
     label.append(toggle, document.createTextNode("ГАНВЭСТ"));
     mode.insertAdjacentElement("afterend", label);
@@ -3671,8 +3673,7 @@
     mode.addEventListener("change", sync);
     $("scrText").addEventListener("input", sync);
     sync();
-    // Refresh after the existing asynchronous configuration loader.
-    setInterval(sync, 1000);
+    toggle.addEventListener("sync", sync);
   }
 
   [
