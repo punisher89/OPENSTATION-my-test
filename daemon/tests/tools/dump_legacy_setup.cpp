@@ -333,7 +333,8 @@ void assert_catalog_contract(const json::Value& decls, const AssistantConfig& cf
                        {"max_points", "INTEGER"}}, {"entity_id"});
     expect_properties(catalog_function(decls, "ha_get_statistics"),
                       {{"entity_id", "STRING"}, {"start_time", "STRING"}, {"end_time", "STRING"},
-                       {"period", "STRING"}}, {"entity_id"});
+                       {"period", "STRING"}, {"window_start_hour", "INTEGER"},
+                       {"window_end_hour", "INTEGER"}}, {"entity_id"});
     assert(!catalog_function(decls, "yandex_iot_devices").get("parameters"));
     const auto& yandex = catalog_function(decls, "yandex_iot_control");
     expect_properties(yandex, {{"device_id", "STRING"}, {"scenario_id", "STRING"}, {"command", "STRING"},
