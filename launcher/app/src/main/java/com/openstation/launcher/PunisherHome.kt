@@ -7,6 +7,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.view.KeyEvent
 import android.view.View
+import android.view.MotionEvent
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -36,9 +37,25 @@ internal class PunisherHome(context: Context, private val select: (Int) -> Unit)
 
     fun refresh() {
         if (!isShown) return
-        val cm = context.getSystemService(ConnectivityManager::class.java)
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return
         wifi = cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
         invalidate()
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            val x = event.x * 1672f / width
+            val y = event.y * 941f / height
+            cursor = when {
+                y in 585f..750f && x in 48f..1647f ->
+                    if (x < 310f) 0 else 1 + ((x - 310f) / 225f).toInt()
+                y in 785f..910f && x in 989f..1247f -> 7 + ((x - 989f) / 86f).toInt().coerceAtMost(2)
+                y in 350f..525f && x in 1210f..1550f -> 10
+                else -> return false
+            }
+            invalidate()
+        }
+        return super.onTouchEvent(event)
     }
 
     override fun onKeyDown(code: Int, event: KeyEvent): Boolean {

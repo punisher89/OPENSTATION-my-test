@@ -316,6 +316,9 @@ class MainActivity : Activity() {
     private lateinit var rootFrame: FrameLayout
     private var punisher: PunisherHome? = null
 
+    private fun focusHome(): Boolean =
+        (punisher?.takeIf { it.isShown } ?: btnHeroOrbClick).requestFocus()
+
     private fun updatePunisherTiles() {
         val home = punisher ?: return
         val targets = listOf(
@@ -804,7 +807,7 @@ class MainActivity : Activity() {
                 settleFromExternalAppIfNeeded()
                 btnHeroOrbClick.post {
                     if (currentPage == 0 && !appsDrawerOpen && !homeCustomOpen && !appContextOpen && !appInfoOpen) {
-                        (punisher?.takeIf { it.isShown } ?: btnHeroOrbClick).requestFocus()
+                        focusHome()
                     }
                 }
             }
@@ -955,7 +958,7 @@ class MainActivity : Activity() {
                 setPage(0, animate = true)
                 btnHeroOrbClick.post {
                     if (currentPage == 0 && !appsDrawerOpen && !homeCustomOpen && !appContextOpen && !appInfoOpen) {
-                        (punisher?.takeIf { it.isShown } ?: btnHeroOrbClick).requestFocus()
+                        focusHome()
                     }
                 }
             }
@@ -1142,7 +1145,7 @@ class MainActivity : Activity() {
                                     if (downWidget != null && downWidget !== btnHeroOrbClick) {
                                         downWidget.requestFocus()
                                     } else {
-                                        (punisher?.takeIf { it.isShown } ?: btnHeroOrbClick).requestFocus()
+                                        focusHome()
                                     }
                                     return true
                                 }
@@ -1195,11 +1198,11 @@ class MainActivity : Activity() {
                         KeyEvent.KEYCODE_DPAD_RIGHT -> {
                             if (currentPage == 0) {
                                 if (::wBtCard.isInitialized && cur === wBtCard) {
-                                    (punisher?.takeIf { it.isShown } ?: btnHeroOrbClick).requestFocus()
+                                    focusHome()
                                     return true
                                 }
                                 if (::eqWidgetController.isInitialized && eqWidgetController.isOwningFocus(cur)) {
-                                    (punisher?.takeIf { it.isShown } ?: btnHeroOrbClick).requestFocus()
+                                    focusHome()
                                     return true
                                 }
                                 if ((cur === btnHeroOrbClick || cur == null) &&
@@ -1236,7 +1239,7 @@ class MainActivity : Activity() {
                                 if ((::wWeatherCard.isInitialized && cur === wWeatherCard) ||
                                     (::wRemoteCard.isInitialized && cur === wRemoteCard)
                                 ) {
-                                    (punisher?.takeIf { it.isShown } ?: btnHeroOrbClick).requestFocus()
+                                    focusHome()
                                     return true
                                 }
                                 if (::eqWidgetController.isInitialized && eqWidgetController.isOwningFocus(cur)) {
@@ -1664,7 +1667,7 @@ class MainActivity : Activity() {
         setPage(0, animate = false)
         btnHeroOrbClick.post {
             if (currentPage == 0 && !appsDrawerOpen && !homeCustomOpen && !appContextOpen && !appInfoOpen) {
-                (punisher?.takeIf { it.isShown } ?: btnHeroOrbClick).requestFocus()
+                focusHome()
             }
         }
     }
@@ -1856,11 +1859,11 @@ class MainActivity : Activity() {
                     if (::wBtCard.isInitialized && wBtCard.visibility == View.VISIBLE) {
                         wBtCard.requestFocus()
                     } else {
-                        (punisher?.takeIf { it.isShown } ?: btnHeroOrbClick).requestFocus()
+                        focusHome()
                     }
                     true
                 } else {
-                    (punisher?.takeIf { it.isShown } ?: btnHeroOrbClick).requestFocus()
+                    focusHome()
                     true
                 }
             }
@@ -3558,7 +3561,7 @@ class MainActivity : Activity() {
     private fun focusPageControlDirect(idx: Int) {
         if (appsDrawerOpen || homeCustomOpen || appContextOpen || appInfoOpen) return
         when (idx) {
-            0 -> if (::btnHeroOrbClick.isInitialized) (punisher?.takeIf { it.isShown } ?: btnHeroOrbClick).requestFocus()
+            0 -> if (::btnHeroOrbClick.isInitialized) focusHome()
             1 -> if (::btnHomePlayPause.isInitialized) btnHomePlayPause.root.requestFocus()
             2 -> {
                 val firstApp = if (::appsGrid.isInitialized && appsGrid.childCount > 0) appsGrid.getChildAt(0) else null
