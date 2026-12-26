@@ -480,12 +480,15 @@ if(OPENSTATION_BUILD_TESTS)
         openstation_add_test(pulsar_wake_test
             tests/pulsar_wake_test.cpp
             src/assistant/giga_ezh_spotter.cpp
-        src/assistant/giga_am_asr.cpp
+            src/assistant/giga_am_asr.cpp
+            src/net/http_client.cpp
             src/assistant/wake_word.cpp
             src/pulsar/pulsar_lan.cpp
             src/pulsar/pulsar_wake.cpp
             src/wyoming/wyoming_server.cpp
         )
+        target_include_directories(pulsar_wake_test PRIVATE third_party/onnxruntime)
+        target_link_libraries(pulsar_wake_test PRIVATE mbedtls mbedx509 mbedcrypto)
         foreach(t pulsar_lan_test pulsar_wake_test)
             target_include_directories(${t} PRIVATE src/pulsar)
             target_compile_definitions(${t} PRIVATE PULSAR_LAN_TEST_LOOPBACK)
