@@ -269,6 +269,7 @@ int main() {
     {
         IntercomManager receiver;
         IntercomConfig cfg;
+        cfg.enabled = true;
         receiver.update_config(cfg);
         json::Value msg = json::Value::make_obj();
         msg["text"] = json::Value::make_str(std::string(599, 'a') + "я");
