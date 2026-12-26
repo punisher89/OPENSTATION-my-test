@@ -1,0 +1,114 @@
+name: OTA Max 2.0.41 - package verification
+on:
+  push:
+    branches: [upstream-v2.0.40]
+    paths: ['.github/workflows/ota-max-package.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  daemon-ndk-build:
+    name: Android arm64 NDK daemon build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: daemon/tools/home_assistant/go.mod
+          cache-dependency-path: daemon/tools/home_assistant/go.sum
+
+      - name: Test Home Assistant installer
+        working-directory: daemon/tools/home_assistant
+        run: go test ./...
+
+      - name: Locate preinstalled Android NDK
+        run: |
+          NDK="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
+          if [ -z "$NDK" ] && [ -n "${ANDROID_SDK_ROOT:-}" ] && [ -d "$ANDROID_SDK_ROOT/ndk" ]; then
+            NDK="$(find "$ANDROID_SDK_ROOT/ndk" -maxdepth 1 -mindepth 1 -type d | sort -r | head -n1)"
+          fi
+          if [ -z "$NDK" ] && [ -n "${ANDROID_HOME:-}" ] && [ -d "$ANDROID_HOME/ndk" ]; then
+            NDK="$(find "$ANDROID_HOME/ndk" -maxdepth 1 -mindepth 1 -type d | sort -r | head -n1)"
+          fi
+          if [ -z "$NDK" ] || [ ! -f "$NDK/build/cmake/android.toolchain.cmake" ]; then
+            echo "Android NDK not found" >&2
+            exit 1
+          fi
+          echo "NDK_PATH=$NDK" >> "$GITHUB_ENV"
+
+      - name: Build Home Assistant installer (android/arm64, cgo)
+        working-directory: daemon/tools/home_assistant
+        run: |
+          export CC="$NDK_PATH/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android28-clang"
+          export GOOS=android GOARCH=arm64 CGO_ENABLED=1
+          go build -tags netcgo -trimpath -ldflags "-s -w -buildid=" -o "$RUNNER_TEMP/openstation-ha-installer" .
+
+      - name: Set OTA daemon version
+        run: |
+          grep -F 'kFirmwareVersion = "2.0.40"' daemon/src/main.cpp
+          sed -i 's/kFirmwareVersion = "2.0.40"/kFirmwareVersion = "2.0.41"/' daemon/src/main.cpp
+
+      - name: Configure and build openstationd + bootlogod
+        run: |
+          cmake -S daemon -B daemon/build-ndk \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK_PATH/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-28 \
+            -DANDROID_STL=c++_static \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DOPENSTATION_BUILD_TESTS=OFF
+          cmake --build daemon/build-ndk -j"$(nproc)"
+
+      - name: Strip native daemon
+        run: |
+          BIN="$(find daemon/build-ndk -type f -name openstationd -print -quit)"
+          test -n "$BIN"
+          "$NDK_PATH/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded "$BIN"
+          mkdir -p ota-max
+          cp "$BIN" ota-max/openstationd
+          test "$(stat -c%s ota-max/openstationd)" -le 33554432
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: max-ota-daemon
+          path: |
+            ota-max/openstationd
+          if-no-files-found: error
+  package:
+    needs: daemon-ndk-build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: max-ota-daemon
+          path: ota-max
+      - name: Verify original assets and construct Max manifest
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, hashlib, subprocess, datetime
+          out = pathlib.Path('ota-max')
+          m = json.loads(pathlib.Path('firmware/manifest.json').read_text())
+          assert m['channel'] == 'max' and m['device'] == 'yandexstation_2' and m['version'] == '2.0.40'
+          for key, item in m['files'].items():
+              p = out / item['fileName']
+              if key != 'daemon':
+                  assert item['url'].startswith('https://github.com/Olegu621/OPENSTATION/releases/download/v2.0.40/')
+                  subprocess.run(['curl','--fail','--location','--retry','3','--output',str(p),item['url']],check=True)
+                  assert p.stat().st_size == item['size']
+                  assert hashlib.sha256(p.read_bytes()).hexdigest() == item['sha256']
+              else:
+                  item['size'] = p.stat().st_size
+                  item['sha256'] = hashlib.sha256(p.read_bytes()).hexdigest()
+              item['url'] = 'https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.41/' + p.name
+          m['version'] = '2.0.41'
+          m['changelog'] = 'Исправления профиля устройства Max и веб-интерфейса.'
+          m['buildTimeUtc'] = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+          (out/'manifest.json').write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: max-2.0.41-ota-verified-candidate
+          path: ota-max/
+          if-no-files-found: error
