@@ -9150,12 +9150,15 @@
       badge.textContent = devs.length + " устр.";
       badge.className = "badge ok";
       if (msg) msg.textContent = devs.length ? "" : "Устройств не найдено в аккаунте Яндекса.";
+      scWrap.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin:12px 0";
+      grid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px";
       scWrap.replaceChildren();
       scens.forEach((sc) => {
         const chip = document.createElement("button");
         chip.type = "button";
         chip.className = "chip";
-        chip.textContent = sc.name || sc.id;
+        chip.textContent = "▶  " + (sc.name || sc.id);
+        chip.style.cssText = "padding:10px 14px;border-radius:12px;background:#373044;color:#eee;border:1px solid #655480;cursor:pointer";
         chip.addEventListener("click", async () => {
           try {
             await api("/api/yandex-iot/action", "POST", { scenarioId: sc.id });
@@ -9165,21 +9168,44 @@
         scWrap.appendChild(chip);
       });
       grid.replaceChildren();
-      devs.forEach((d) => {
+      const icons = [
+        [/ламп|свет|гирлянд|глазок/i,"💡"], [/розет|удлинител|заряд|порт/i,"🔌"],
+        [/температур|кондиционер/i,"🌡"], [/протеч/i,"💧"], [/двер/i,"🚪"],
+        [/телевизор/i,"📺"], [/штор/i,"🪟"], [/чайник|кофе/i,"☕"],
+        [/пылесос/i,"🧹"], [/стираль/i,"🧺"], [/сервер|нас|nas/i,"🖥"]
+      ];
+      const sorted = [...devs].sort((a,b) => (a.room || "").localeCompare(b.room || "", "ru") || (a.name || "").localeCompare(b.name || "", "ru"));
+      let room = null;
+      sorted.forEach((d) => {
+        const currentRoom = d.room || "Без комнаты";
+        if (room !== currentRoom) {
+          room = currentRoom;
+          const heading = document.createElement("h3");
+          heading.textContent = room;
+          heading.style.cssText = "grid-column:1/-1;margin:14px 0 0;font-size:15px";
+          grid.appendChild(heading);
+        }
         const box = document.createElement("div");
         box.className = "device-card" + (d.on ? " on" : "");
+        box.style.cssText = "min-width:0;padding:16px;border-radius:16px;border:1px solid " + (d.on ? "#8255ed" : "#45434c") + ";background:" + (d.on ? "#34294c" : "#292830") + ";color:#f5f3fa";
         const top = document.createElement("div");
         top.className = "row-between";
         const nm = document.createElement("div");
         nm.className = "d-name";
-        nm.textContent = d.name || d.id;
+        nm.textContent = (icons.find(([re]) => re.test(d.name || ""))?.[1] || "◈") + "  " + (d.name || d.id);
+        nm.style.cssText = "font-weight:600;overflow-wrap:anywhere;min-width:0";
         top.appendChild(nm);
         if (d.supportsOnOff) {
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "btn btn-sm" + (d.on ? " btn-accent" : "");
-          btn.textContent = d.on ? "Выкл" : "Вкл";
+          btn.textContent = d.on ? "●" : "○";
+          btn.setAttribute("role", "switch");
+          btn.setAttribute("aria-checked", String(!!d.on));
+          btn.setAttribute("aria-label", (d.name || d.id) + ": " + (d.on ? "выключить" : "включить"));
+          btn.style.cssText = "flex-shrink:0;width:48px;border-radius:20px;text-align:" + (d.on ? "right" : "left");
           btn.addEventListener("click", async () => {
+            btn.disabled = true;
             try {
               await api("/api/yandex-iot/action", "POST", {
                 deviceId: d.id,
@@ -9187,8 +9213,9 @@
                 instance: "on",
                 value: !d.on
               });
-              loadYandexIot();
+              await loadYandexIot();
             } catch (e) { showToast("Яндекс IoT: " + e.message, true); }
+            finally { btn.disabled = false; }
           });
           top.appendChild(btn);
         }
@@ -9198,7 +9225,7 @@
         sub.style.marginTop = "4px";
         const parts = [];
         if (d.room) parts.push(d.room);
-        if (d.supportsOnOff) parts.push(d.on ? "Вкл" : "Выкл");
+        if (d.supportsOnOff) parts.push(d.on ? "Включено" : "Выключено");
         if (d.supportsBrightness) parts.push("Яркость " + d.brightness + "%");
         if (d.supportsTemp) parts.push(d.targetTemp + "°C");
         sub.textContent = parts.join(" · ");
@@ -9208,7 +9235,7 @@
           rng.type = "range";
           rng.min = "1";
           rng.max = "100";
-          rng.value = String(d.brightness || 50);
+          rng.value = String(d.brightness ?? 50);
           rng.style.width = "100%";
           rng.style.marginTop = "8px";
           rng.addEventListener("change", async () => {
