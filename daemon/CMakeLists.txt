@@ -440,6 +440,7 @@ if(OPENSTATION_BUILD_TESTS)
             src/plugins/navidrome_plugin.cpp
             src/plugins/openclaw_plugin.cpp
             src/net/http_client.cpp
+            src/assistant/proxy_selector.cpp
             src/assistant/tls_ws_client.cpp
             src/system/station_helpers.cpp
         )
