@@ -1,0 +1,34 @@
+name: Activate Max OTA manifest
+on:
+  push:
+    branches: [upstream-v2.0.40]
+    paths: ['.github/workflows/ota-max-activate.yml']
+permissions:
+  contents: write
+jobs:
+  activate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify published assets and activate manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/ota"
+          gh release download max-v2.0.41 --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/ota"
+          python3 - <<'PY'
+          import pathlib,json,hashlib,os
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])/'ota'
+          m=json.loads((p/'manifest.json').read_text())
+          assert m['version']=='2.0.41' and m['channel']=='max' and m['device']=='yandexstation_2'
+          for f in m['files'].values():
+              a=p/f['fileName']
+              assert a.stat().st_size==f['size']
+              assert hashlib.sha256(a.read_bytes()).hexdigest()==f['sha256']
+          pathlib.Path('firmware/manifest.json').write_bytes((p/'manifest.json').read_bytes())
+          PY
+          git config user.name github-actions[bot]
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add firmware/manifest.json
+          git commit -m 'Activate verified Max OTA 2.0.41'
+          git push origin HEAD:upstream-v2.0.40
