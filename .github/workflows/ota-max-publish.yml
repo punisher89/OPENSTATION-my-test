@@ -14,6 +14,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: upstream-v2.0.40
+          token: ${{ secrets.OTA || github.token }}
       - uses: actions/download-artifact@v4
         with:
           name: max-2.0.42-ota-verified-candidate
@@ -22,7 +23,7 @@ jobs:
           path: ota
       - name: Verify package and publish release
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.OTA || github.token }}
         run: |
           python3 - <<'PY'
           import pathlib,json,hashlib
