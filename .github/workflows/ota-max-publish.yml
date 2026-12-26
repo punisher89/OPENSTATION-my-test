@@ -11,10 +11,6 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: upstream-v2.0.40
-          token: ${{ github.token }}
       - uses: actions/download-artifact@v4
         with:
           name: max-2.0.42-ota-verified-candidate
@@ -43,11 +39,3 @@ jobs:
           "$SIGNER" verify --print-certs ota/OpenStationLauncher.apk
           "$SIGNER" verify --print-certs ota/OpenStationIME.apk
           gh release create max-v2.0.42 ota/* --repo "$GITHUB_REPOSITORY" --target 770de50eb805c389ba35dd785be07c360cc0f619 --title "Пепе Шнейное Ватафа — OpenStation Max 2.0.42" --notes "Обновлён интерфейс умного дома. Добавлен режим ГАНВЭСТ с бегущей строкой и возвратом к часам." --prerelease
-          gh release download max-v2.0.42 --repo "$GITHUB_REPOSITORY" --pattern manifest.json --dir published
-          cmp ota/manifest.json published/manifest.json
-          cp published/manifest.json firmware/manifest.json
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add firmware/manifest.json
-          git commit -m "Activate Max OTA 2.0.42"
-          git push origin HEAD:upstream-v2.0.40
