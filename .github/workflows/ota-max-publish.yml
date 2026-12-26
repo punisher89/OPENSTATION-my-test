@@ -1,4 +1,4 @@
-name: Publish verified Max 2.0.42
+name: Publish verified Max 2.0.43
 on:
   push:
     branches: [main]
@@ -13,8 +13,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: max-2.0.42-ota-verified-candidate
-          run-id: 52006904379
+          name: max-2.0.43-ota-verified-candidate
+          run-id: 52017269471
           github-token: ${{ github.token }}
           path: ota
       - name: Verify package and publish release
@@ -25,20 +25,20 @@ jobs:
           import pathlib,json,hashlib
           p=pathlib.Path('ota')
           m=json.loads((p/'manifest.json').read_text())
-          assert m['version']=='2.0.42' and m['channel']=='max' and m['device']=='yandexstation_2'
+          assert m['version']=='2.0.43' and m['channel']=='max' and m['device']=='yandexstation_2'
           assert set(m['files'])=={'daemon','bootlogod','launcher','ime','bootanimation','bootlogo'}
           for f in m['files'].values():
               a=p/f['fileName']
               assert a.stat().st_size==f['size']
               assert hashlib.sha256(a.read_bytes()).hexdigest()==f['sha256']
-              assert f['url']=='https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.42/'+a.name
+              assert f['url']=='https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.43/'+a.name
           PY
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           SIGNER="$(find "$SDK/build-tools" -name apksigner | sort -V | tail -1)"
           test -x "$SIGNER"
           "$SIGNER" verify --print-certs ota/OpenStationLauncher.apk
           "$SIGNER" verify --print-certs ota/OpenStationIME.apk
-          gh release create max-v2.0.42 ota/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "OpenStation Max 2.0.42" --notes "Обновлён интерфейс умного дома. Добавлен режим ГАНВЭСТ." --prerelease
+          gh release create max-v2.0.43 ota/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "OpenStation Max 2.0.43" --notes "Техническая версия для проверки OTA. Интерфейс 2.0.42 сохранён." --prerelease
           mkdir -p /tmp/ota-release-check
-          gh release download max-v2.0.42 --repo "$GITHUB_REPOSITORY" --pattern manifest.json --dir /tmp/ota-release-check
+          gh release download max-v2.0.43 --repo "$GITHUB_REPOSITORY" --pattern manifest.json --dir /tmp/ota-release-check
           cmp ota/manifest.json /tmp/ota-release-check/manifest.json
