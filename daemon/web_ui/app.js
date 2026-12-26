@@ -9174,6 +9174,30 @@
         [/телевизор/i,"📺"], [/штор/i,"🪟"], [/чайник|кофе/i,"☕"],
         [/пылесос/i,"🧹"], [/стираль/i,"🧺"], [/сервер|нас|nas/i,"🖥"]
       ];
+      const toolbar = document.createElement("div");
+      toolbar.style.cssText = "grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap";
+      const search = document.createElement("input");
+      search.placeholder = "Поиск устройств и комнат";
+      search.type = "search";
+      search.style.cssText = "flex:1;min-width:160px;padding:10px;border-radius:10px";
+      const onlyFav = document.createElement("button");
+      onlyFav.type = "button";
+      onlyFav.className = "btn btn-sm";
+      onlyFav.textContent = "☆ Избранное";
+      let favorites = new Set();
+      try { favorites = new Set(JSON.parse(localStorage.getItem("yiotFavorites") || "[]")); } catch {}
+      let filterFav = false;
+      toolbar.append(search, onlyFav);
+      grid.appendChild(toolbar);
+      const entries = [];
+      const headings = [];
+      function applyFilter() {
+        const q = search.value.trim().toLocaleLowerCase("ru");
+        for (const e of entries) e.box.hidden = !(e.label.includes(q) && (!filterFav || favorites.has(e.id)));
+        for (const h of headings) h.el.hidden = !entries.some(e => e.room === h.room && !e.box.hidden);
+      }
+      search.addEventListener("input", applyFilter);
+      onlyFav.addEventListener("click", () => { filterFav = !filterFav; onlyFav.textContent = filterFav ? "★ Избранное" : "☆ Избранное"; onlyFav.setAttribute("aria-pressed", String(filterFav)); applyFilter(); });
       const sorted = [...devs].sort((a,b) => (a.room || "").localeCompare(b.room || "", "ru") || (a.name || "").localeCompare(b.name || "", "ru"));
       let room = null;
       sorted.forEach((d) => {
@@ -9184,6 +9208,7 @@
           heading.textContent = room;
           heading.style.cssText = "grid-column:1/-1;margin:14px 0 0;font-size:15px";
           grid.appendChild(heading);
+          headings.push({el:heading,room});
         }
         const box = document.createElement("div");
         box.className = "device-card" + (d.on ? " on" : "");
@@ -9219,6 +9244,20 @@
           });
           top.appendChild(btn);
         }
+        const fav = document.createElement("button");
+        fav.type = "button";
+        fav.className = "btn btn-sm";
+        fav.textContent = favorites.has(d.id) ? "★" : "☆";
+        fav.setAttribute("aria-label", "Избранное: " + (d.name || d.id));
+        fav.setAttribute("aria-pressed", String(favorites.has(d.id)));
+        fav.addEventListener("click", () => {
+          if (favorites.has(d.id)) favorites.delete(d.id); else favorites.add(d.id);
+          try { localStorage.setItem("yiotFavorites", JSON.stringify([...favorites])); } catch {}
+          fav.textContent = favorites.has(d.id) ? "★" : "☆";
+          fav.setAttribute("aria-pressed", String(favorites.has(d.id)));
+          applyFilter();
+        });
+        top.appendChild(fav);
         box.appendChild(top);
         const sub = document.createElement("div");
         sub.className = "hint";
@@ -9252,6 +9291,7 @@
           box.appendChild(rng);
         }
         grid.appendChild(box);
+        entries.push({box,id:d.id,room:currentRoom,label:((d.name || d.id) + " " + currentRoom).toLocaleLowerCase("ru")});
       });
     } catch (e) {
       badge.textContent = "Ошибка";
