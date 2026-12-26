@@ -1,4 +1,4 @@
-name: Publish verified Max 2.0.41
+name: Publish verified Max 2.0.42
 on:
   push:
     branches: [upstream-v2.0.40]
@@ -11,10 +11,13 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: upstream-v2.0.40
       - uses: actions/download-artifact@v4
         with:
-          name: max-2.0.41-ota-verified-candidate
-          run-id: 52002096015
+          name: max-2.0.42-ota-verified-candidate
+          run-id: 52006904379
           github-token: ${{ github.token }}
           path: ota
       - name: Verify package and publish release
@@ -25,17 +28,25 @@ jobs:
           import pathlib,json,hashlib
           p=pathlib.Path('ota')
           m=json.loads((p/'manifest.json').read_text())
-          assert m['version']=='2.0.41' and m['channel']=='max' and m['device']=='yandexstation_2'
+          assert m['version']=='2.0.42' and m['channel']=='max' and m['device']=='yandexstation_2'
           assert set(m['files'])=={'daemon','bootlogod','launcher','ime','bootanimation','bootlogo'}
           for f in m['files'].values():
               a=p/f['fileName']
               assert a.stat().st_size==f['size']
               assert hashlib.sha256(a.read_bytes()).hexdigest()==f['sha256']
-              assert f['url']=='https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.41/'+a.name
+              assert f['url']=='https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.42/'+a.name
           PY
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           SIGNER="$(find "$SDK/build-tools" -name apksigner | sort -V | tail -1)"
           test -x "$SIGNER"
           "$SIGNER" verify --print-certs ota/OpenStationLauncher.apk
           "$SIGNER" verify --print-certs ota/OpenStationIME.apk
-          gh release create max-v2.0.41 ota/* --repo "$GITHUB_REPOSITORY" --target 1d1e3870dab5393a0a76e761a49d2f5af5d2d1f9 --title "OpenStation Max 2.0.41" --notes "Исправления профиля устройства Max и веб-интерфейса." --prerelease
+          gh release create max-v2.0.42 ota/* --repo "$GITHUB_REPOSITORY" --target 770de50eb805c389ba35dd785be07c360cc0f619 --title "Пепе Шнейное Ватафа — OpenStation Max 2.0.42" --notes "Обновлён интерфейс умного дома. Добавлен режим ГАНВЭСТ с бегущей строкой и возвратом к часам." --prerelease
+          gh release download max-v2.0.42 --repo "$GITHUB_REPOSITORY" --pattern manifest.json --dir published
+          cmp ota/manifest.json published/manifest.json
+          cp published/manifest.json firmware/manifest.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add firmware/manifest.json
+          git commit -m "Activate Max OTA 2.0.42"
+          git push origin HEAD:upstream-v2.0.40
