@@ -38,4 +38,6 @@ jobs:
           test -x "$SIGNER"
           "$SIGNER" verify --print-certs ota/OpenStationLauncher.apk
           "$SIGNER" verify --print-certs ota/OpenStationIME.apk
-          gh release create max-v2.0.42 ota/* --repo "$GITHUB_REPOSITORY" --target 770de50eb805c389ba35dd785be07c360cc0f619 --title "Пепе Шнейное Ватафа — OpenStation Max 2.0.42" --notes "Обновлён интерфейс умного дома. Добавлен режим ГАНВЭСТ с бегущей строкой и возвратом к часам." --prerelease
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/tags/max-v2.0.42 -f sha=770de50eb805c389ba35dd785be07c360cc0f619
+          echo "Tag creation succeeded"
+          gh release create max-v2.0.42 ota/* --repo "$GITHUB_REPOSITORY" --title "Пепе Шнейное Ватафа — OpenStation Max 2.0.42" --notes "Обновлён интерфейс умного дома. Добавлен режим ГАНВЭСТ с бегущей строкой и возвратом к часам." --prerelease
