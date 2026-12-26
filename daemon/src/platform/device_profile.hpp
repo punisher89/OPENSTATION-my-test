@@ -115,6 +115,7 @@ inline DeviceKind detect_device_kind_from_strings(const std::string& compatible,
         comp_low.find("tulip") != std::string::npos ||
         comp_low.find("sun50i") != std::string::npos ||
         id_low.find("tulip") != std::string::npos ||
+        trim_ascii_ws(model_low) == "yandexstation" ||
         model_low.find("yndx-0001") != std::string::npos ||
         model_low.find("tulip-d1") != std::string::npos) {
         return DeviceKind::One;
