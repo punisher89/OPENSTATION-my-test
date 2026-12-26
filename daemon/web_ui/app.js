@@ -1387,6 +1387,13 @@
     try {
       configPushInFlight++;
       const next = await api("/api/config", "POST", payload);
+      if (payload.assistant?.mode === "openai") {
+        const saved = next?.config?.assistant;
+        if (saved?.mode !== "openai" || saved?.openaiModel !== payload.assistant.openaiModel) {
+          dirtySections.add("assistant");
+          throw new Error("Станция не подтвердила режим OpenAI Realtime или выбранную модель");
+        }
+      }
       applyTelemetry(next, false);
       if (sentAssistantKey && $("astApiKey")?.value.trim() === sentAssistantKey &&
           providerOf({ mode: uiProviderMode() }) === sentAssistantProvider) {
@@ -2803,7 +2810,7 @@
 
       if (cfg.assistant) {
         const cfgAst = effectiveAssistantConfig(d);
-        if ($("astMode") && !saveTimer && !configPushInFlight) $("astMode").value = cfgAst.mode || "gemini";
+        if ($("astMode") && !saveTimer && !configPushInFlight && !dirtySections.has("assistant")) $("astMode").value = cfgAst.mode || "gemini";
         const pid = providerOf({ mode: uiProviderMode() });
         const isOpenAi = pid === "openai";
         const oauthActive = isChatGptOAuthActive(uiProviderMode(), cfgAst.routing);
