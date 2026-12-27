@@ -12,7 +12,7 @@
     "daemon": {
       "fileName": "openstationd",
       "size": 17937136,
-      "sha256": "b65121b5445638f2b62f8712f9ede8d84b2780872367fb0ddbe5c4a2df5633c1",
+      "sha256": "124d16ef7275ec7f719b4b129844ed5f5d47588805b366cb9dedb50d7d603a00",
       "url": "https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.43/openstationd"
     },
     "bootlogod": {
