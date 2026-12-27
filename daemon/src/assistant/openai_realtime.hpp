@@ -85,6 +85,7 @@ struct SessionParams {
     bool transcription = true;          // audio.input.transcription
     std::string turn_mode = "manual";   // "manual" (turn_detection:null) | "server_vad" (hybrid, no auto response)
     int vad_silence_ms = 900;
+    int sensitivity = 50;
     json::Value tools;                  // already converted Realtime tools
     std::vector<std::string> keywords;  // transcription keywords (cleaned inside)
     std::string event_id_prefix = "evt";

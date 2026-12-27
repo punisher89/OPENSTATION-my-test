@@ -1097,6 +1097,62 @@
                   </div>
                 </div>
 
+                <section id="astRtPanel" hidden>
+                  <h3>Голосовой диалог · Realtime</h3>
+                  <div class="form-row">
+                    <label for="astRtProfile">Дополнение к стандартному промпту</label>
+                    <select id="astRtProfile"></select>
+                    <textarea id="astRtPrompt" rows="5" aria-label="Инструкции профиля" hidden></textarea>
+                    <div class="hint">Профиль действует в разговоре с ChatGPT. Имя для вызова колонки останется прежним.</div>
+                    <div>
+                      <button type="button" class="btn btn-sm" id="astRtNew">Добавить профиль</button>
+                      <button type="button" class="btn btn-sm" id="astRtDelete">Удалить профиль</button>
+                    </div>
+                  </div>
+                  <div class="grid-2-tight">
+                    <div class="form-row">
+                      <label for="astRtLang">Язык ответов</label>
+                      <select id="astRtLang"><option value="auto">По промпту</option><option value="ru">Русский</option><option value="en">English</option></select>
+                    </div>
+                    <div class="form-row">
+                      <label for="astRtVad">Определение речи</label>
+                      <select id="astRtVad"><option value="manual">На колонке</option><option value="server_vad">С участием сервера</option></select>
+                    </div>
+                    <div class="form-row">
+                      <label for="astRtSilence">Пауза до ответа, мс</label>
+                      <input type="number" min="300" max="3000" step="50" id="astRtSilence" />
+                    </div>
+                    <div class="form-row">
+                      <label for="astRtSense">Чувствительность сервера</label>
+                      <input type="range" min="1" max="99" id="astRtSense" />
+                    </div>
+                  </div>
+                  <div id="astRtApi">
+                    <div class="form-row">
+                      <label for="astRtServer">Сервер голосового API</label>
+                      <select id="astRtServer"><option value="direct">OpenAI</option><option value="custom">Свой сервер Realtime</option></select>
+                    </div>
+                    <div id="astRtCustom" hidden>
+                      <div class="form-row">
+                        <label for="astRtUrl">Адрес WebSocket без параметров</label>
+                        <input type="url" autocomplete="off" id="astRtUrl" placeholder="wss://plusvibeapi.ru/v1/realtime" />
+                        <div class="hint">Сервер получит звук, инструкции и контекст. Используйте доверенный адрес. Вызов инструментов сервера отключён.</div>
+                        <button class="btn btn-sm" type="button" id="astRtPlus">Подставить адрес и модель PlusVibe</button>
+                      </div>
+                      <div class="form-row">
+                        <label for="astRtKey">Отдельный ключ сервера</label>
+                        <input type="password" id="astRtKey" autocomplete="new-password" maxlength="256" />
+                      </div>
+                      <div class="form-row toggle-row">
+                        <label for="astRtResume">Продолжать после закрытия сессии, до двух раз</label>
+                        <input type="checkbox" id="astRtResume" />
+                      </div>
+                    </div>
+                    <button class="btn btn-sm" type="button" id="astRtApply">Сохранить сервер и модель</button>
+                    <span class="hint" id="astRtStatus" role="status"></span>
+                  </div>
+                </section>
+
                 <div class="form-row">
                   <label>Характер и инструкции (системный промпт)</label>
                   <div class="seg-group" id="astPromptPresets" style="margin-bottom:8px;">

@@ -1,0 +1,124 @@
+name: Max 2.0.44 Ganvest and Realtime test package
+on:
+  push:
+    branches: [ganvest-realtime-katyusha]
+    paths: ['daemon/**', '.github/workflows/max-katyusha.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  max:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test web panel, persistence and Realtime protocol
+        working-directory: daemon
+        run: |
+          set -eu
+          node --check web_ui/app.js
+          node --test tests/web_controls_test.js tests/local_ha_test.js
+          g++ -std=c++17 -I src tests/assistant_personality_config_test.cpp src/config.cpp -o "$RUNNER_TEMP/profiles"
+          "$RUNNER_TEMP/profiles"
+          g++ -std=c++17 -I src -I third_party/mbedtls/include tests/openai_realtime_test.cpp src/assistant/openai_realtime.cpp -o "$RUNNER_TEMP/realtime"
+          "$RUNNER_TEMP/realtime"
+          grep -F 'kFirmwareVersion = "2.0.44"' src/main.cpp
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: daemon/tools/home_assistant/go.mod
+          cache-dependency-path: daemon/tools/home_assistant/go.sum
+
+      - name: Test Home Assistant installer
+        working-directory: daemon/tools/home_assistant
+        run: go test ./...
+
+      - name: Locate preinstalled Android NDK
+        run: |
+          NDK="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
+          if [ -z "$NDK" ] && [ -n "${ANDROID_SDK_ROOT:-}" ] && [ -d "$ANDROID_SDK_ROOT/ndk" ]; then
+            NDK="$(find "$ANDROID_SDK_ROOT/ndk" -maxdepth 1 -mindepth 1 -type d | sort -r | head -n1)"
+          fi
+          if [ -z "$NDK" ] && [ -n "${ANDROID_HOME:-}" ] && [ -d "$ANDROID_HOME/ndk" ]; then
+            NDK="$(find "$ANDROID_HOME/ndk" -maxdepth 1 -mindepth 1 -type d | sort -r | head -n1)"
+          fi
+          if [ -z "$NDK" ] || [ ! -f "$NDK/build/cmake/android.toolchain.cmake" ]; then
+            echo "Android NDK not found" >&2
+            exit 1
+          fi
+          echo "NDK_PATH=$NDK" >> "$GITHUB_ENV"
+
+      - name: Build Home Assistant installer (android/arm64, cgo)
+        working-directory: daemon/tools/home_assistant
+        run: |
+          export CC="$NDK_PATH/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android28-clang"
+          export GOOS=android GOARCH=arm64 CGO_ENABLED=1
+          go build -tags netcgo -trimpath -ldflags "-s -w -buildid=" -o "$RUNNER_TEMP/openstation-ha-installer" .
+
+      - name: Configure and build openstationd + bootlogod
+        run: |
+          cmake -S daemon -B daemon/build-ndk \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK_PATH/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-28 \
+            -DANDROID_STL=c++_static \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DOPENSTATION_BUILD_TESTS=OFF
+          cmake --build daemon/build-ndk -j"$(nproc)"
+
+      - name: Strip native daemon
+        run: |
+          BIN="$(find daemon/build-ndk -type f -name openstationd -print -quit)"
+          test -n "$BIN"
+          "$NDK_PATH/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded "$BIN"
+          mkdir -p ota-max
+          cp "$BIN" ota-max/openstationd
+          test "$(stat -c%s ota-max/openstationd)" -le 33554432
+
+      - name: Assemble offline Max candidate with original verified assets
+        run: |
+          set -eu
+          readelf -h ota-max/openstationd | grep -q AArch64
+          grep -aqF '2.0.44' ota-max/openstationd
+          grep -aqF 'astRtProfile' ota-max/openstationd
+          python3 - <<'PYTHON'
+          import datetime, hashlib, json, pathlib, shutil, subprocess
+          out = pathlib.Path('ota-max')
+          m = json.loads(pathlib.Path('firmware/manifest.json').read_text())
+          assert m['channel']=='max' and m['device']=='yandexstation_2' and m['version']=='2.0.43'
+          assert set(m['files'])=={'daemon','bootlogod','launcher','ime','bootanimation','bootlogo'}
+          sums=[]
+          for key,item in m['files'].items():
+              name=item['fileName']
+              assert pathlib.Path(name).name==name
+              dst=out/name
+              if key!='daemon':
+                  src=pathlib.Path('firmware')/name
+                  if src.exists() and hashlib.sha256(src.read_bytes()).hexdigest()==item['sha256']:
+                      shutil.copyfile(src,dst)
+                  else:
+                      url='https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.43/'+name
+                      assert item['url']==url
+                      subprocess.run(['curl','-fsSL','--retry','3','-o',str(dst),url],check=True)
+                  assert dst.stat().st_size==item['size']
+                  assert hashlib.sha256(dst.read_bytes()).hexdigest()==item['sha256']
+              else:
+                  assert name=='openstationd' and dst.stat().st_size>1000000
+                  item['size']=dst.stat().st_size
+                  item['sha256']=hashlib.sha256(dst.read_bytes()).hexdigest()
+                  assert item['sha256']!='124d16ef7275ec7f719b4b129844ed5f5d47588805b366cb9dedb50d7d603a00'
+                  item.pop('url',None)
+              sums.append(item['sha256']+'  '+name)
+          m.update(version='2.0.44',changelog='ГАНВЭСТ, профили Катюша и Realtime. Тест Max.',
+                   buildTimeUtc=datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))
+          (out/'manifest.json').write_text(json.dumps(m,ensure_ascii=False,indent=2)+chr(10))
+          (out/'SHA256SUMS').write_text(chr(10).join(sums)+chr(10))
+          PYTHON
+          cd ota-max && sha256sum --check SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenStation-Max-2.0.44-Ganvest-Katyusha
+          path: ota-max/
+          if-no-files-found: error

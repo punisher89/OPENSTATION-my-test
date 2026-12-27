@@ -223,7 +223,8 @@ int64_t steady_ms_main() {
 openstation::json::Value probe_openai_realtime_json(const std::string& api_key_in,
                                                     const std::string& model_in,
                                                     const std::string& voice_in,
-                                                    bool transcription) {
+                                                    bool transcription,
+                                                    const openstation::AssistantConfig* saved = nullptr) {
     using namespace openstation;
     using json::Value;
 
@@ -235,11 +236,13 @@ openstation::json::Value probe_openai_realtime_json(const std::string& api_key_i
     res["kind"] = Value::make_str("");
     res["expiresAt"] = Value::make_int(0);
 
-    AssistantConfig cfg;
+    AssistantConfig cfg = saved ? *saved : AssistantConfig{};
+    cfg.mode = "openai";
+    if (cfg.realtime.gateway) res["via"] = Value::make_str(cfg.realtime.host());
     cfg.openai_api_key = openai_rt::sanitize_api_key(api_key_in);
     cfg.openai_model = trim_ws_copy(model_in);
-    if (!openai_rt::model_allowed(cfg.openai_model)) cfg.openai_model = openai_rt::kDefaultModel;
-    if (cfg.openai_api_key.empty()) {
+    if (!cfg.realtime.gateway && !openai_rt::model_allowed(cfg.openai_model)) cfg.openai_model = openai_rt::kDefaultModel;
+    if (cfg.realtime_key().empty() || openai_rt::ws_path(cfg).empty()) {
         res["ok"] = Value::make_bool(false);
         res["kind"] = Value::make_str("auth");
         res["error"] = Value::make_str("Укажите OpenAI API Key");
@@ -260,7 +263,10 @@ openstation::json::Value probe_openai_realtime_json(const std::string& api_key_i
     // The saved voice and transcription settings, so the probe rejects what the session would.
     if (voice_known("openai", trim_ws_copy(voice_in))) params.voice = trim_ws_copy(voice_in);
     params.transcription = transcription;
-    params.tools = openai_rt::convert_tool_decls(build_tool_decls(cfg, "openai", json::Value::make_arr()));
+    params.sensitivity = cfg.realtime.sensitivity;
+    params.vad_silence_ms = cfg.vad_silence_ms;
+    params.turn_mode = cfg.openai_turn_mode;
+    if (!cfg.realtime.gateway) params.tools = openai_rt::convert_tool_decls(build_tool_decls(cfg, "openai", json::Value::make_arr()));
     params.event_id_prefix = "evtprobe";
     openai_rt::Session proto(params);
 
@@ -268,7 +274,7 @@ openstation::json::Value probe_openai_realtime_json(const std::string& api_key_i
     WsUpgradeInfo upgrade_info;
     std::string err;
     std::vector<std::string> pending_tx;
-    const bool connected = ws.connect(openai_rt::kHost, openai_rt::kPort, openai_rt::ws_path(cfg),
+    const bool connected = ws.connect(cfg.realtime.gateway ? cfg.realtime.host() : openai_rt::kHost, openai_rt::kPort, openai_rt::ws_path(cfg),
                                       "/data/local/openstation/cacert.pem", err, 5500, "", false,
                                       openai_rt::handshake_headers(cfg), &upgrade_info, true);
     auto finish_error = [&](const openai_rt::ErrorInfo& ei) {
@@ -11625,6 +11631,12 @@ fi
                             return HttpResponse::json("{\"error\":\"Сначала отпустите кнопку отключения микрофона на станции\"}", 409);
                     }
                     c.from_json(v);
+                    if (const auto* a = v.get("assistant"); a && a->get("realtime")) {
+                        const auto& rt = c.assistant.realtime;
+                        if (rt.gateway && (rt.host().empty() || rt.gateway_key.empty() ||
+                            rt.gateway_key == c.assistant.openai_api_key || rt.gateway_key == c.assistant.gemini_api_key))
+                            return HttpResponse::json(R"({"error":"Для сервера нужен адрес wss:// и отдельный ключ"})",400);
+                    }
                     if (loc_v && loc_v->is_obj()) {
                         const bool coords_sent = loc_v->get("lat") || loc_v->get("lon");
                         if (!coords_sent && c.location.city != prev_loc_city) {
@@ -11737,6 +11749,8 @@ fi
                             def_ast.gemini_api_key = c.assistant.gemini_api_key;
                             def_ast.gemini_proxy_host = c.assistant.gemini_proxy_host;
                             def_ast.openai_api_key = c.assistant.openai_api_key;
+                            def_ast.realtime.endpoint = c.assistant.realtime.endpoint;
+                            def_ast.realtime.gateway_key = c.assistant.realtime.gateway_key;
                             def_ast.openai_proxy_host = c.assistant.openai_proxy_host;
                             def_ast.openai_oauth_proxy = c.assistant.openai_oauth_proxy;
                             def_ast.cloud_api_key = c.assistant.cloud_api_key;
@@ -12735,10 +12749,19 @@ fi
                     return HttpResponse::json(pr.dump(-1), 200);
                 }
                 if (provider == "openai") {
+                    // An explicit probe overrides the destination only with its own credential.
+                    if (const auto* rt = v.get("realtime"); rt && rt->is_obj()) {
+                        c.assistant.realtime.read(*rt);
+                    } else if (!oa_key.empty()) c.assistant.realtime.gateway = false;
+                    if (c.assistant.realtime.gateway) {
+                        auto& key = c.assistant.realtime.gateway_key;
+                        if (key.empty() || key == c.assistant.openai_api_key || key == c.assistant.gemini_api_key)
+                            return HttpResponse::json(R"({"error":"Укажите отдельный ключ сервера"})",400);
+                    }
                     if (oa_key.empty()) oa_key = c.assistant.openai_api_key;
                     (void)oa_proxy; // personal relay is not supported in this build (direct route only)
                     json::Value pr = probe_openai_realtime_json(oa_key, oa_model, c.assistant.openai_voice,
-                                                                c.assistant.openai_transcription);
+                                                                c.assistant.openai_transcription, &c.assistant);
                     return HttpResponse::json(pr.dump(-1), 200);
                 }
                 std::string key = c.assistant.gemini_api_key;

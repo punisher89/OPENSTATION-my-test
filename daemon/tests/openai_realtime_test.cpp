@@ -307,6 +307,24 @@ void test_pure_helpers() {
     c.openai_api_key = " \r\n";
     assert(handshake_headers(c).empty());
 
+    {
+        openstation::AssistantConfig g;
+        g.mode = "openai";
+        g.openai_api_key = "original";
+        g.realtime.gateway = true;
+        g.realtime.endpoint = "wss://plusvibeapi.ru/v1/realtime";
+        assert(handshake_headers(g).empty());
+        g.realtime.gateway_key = "other";
+        assert(g.realtime.host() == "plusvibeapi.ru");
+        assert(ws_path(g) == "/v1/realtime?model=gpt-realtime-2.1-mini");
+        assert(handshake_headers(g).at(0).second == "Bearer other");
+        g.mode = "gemini";
+        g.routing = "chatgpt_oauth";
+        assert(handshake_headers(g).empty());
+        g.mode = "openai";
+        g.realtime.endpoint = "ws://localhost/test";
+        assert(handshake_headers(g).empty() && ws_path(g).empty());
+    }
     // clean_keywords: strips <, >, CR, LF; trims; drops empties and duplicates; keeps order
     {
         std::vector<std::string> kw = {"<Алиса>", "Яндекс Музыка\r\n", "  ", "Яндекс Музыка", "Моя\nволна",

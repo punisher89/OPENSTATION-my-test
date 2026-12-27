@@ -68,7 +68,7 @@ bool uses_openai(const AssistantConfig& c) { return c.mode == "openai"; }
 bool uses_chatgpt_oauth(const AssistantConfig& c) { return c.mode != "openai" && c.routing == "chatgpt_oauth"; }
 
 const std::string& active_api_key(const AssistantConfig& c) {
-    return uses_openai(c) ? c.openai_api_key : c.gemini_api_key;
+    return uses_openai(c) ? c.realtime_key() : c.gemini_api_key;
 }
 
 std::string active_model(const AssistantConfig& c) {
@@ -657,6 +657,13 @@ void AssistantManager::update_config(const AssistantConfig& cfg) {
         // mid-session must end it instead of letting it reconnect with the other one.
         if (!cfg.enabled || !is_voice_mode(cfg.mode) || cfg.mode != cfg_.mode ||
             active_api_key(cfg) != active_api_key(cfg_) ||
+            (uses_openai(cfg) && (cfg.realtime.endpoint != cfg_.realtime.endpoint ||
+             cfg.realtime.gateway != cfg_.realtime.gateway || cfg.openai_model != cfg_.openai_model)) ||
+            ((uses_openai(cfg) || uses_chatgpt_oauth(cfg)) &&
+             (cfg.realtime.instructions() != cfg_.realtime.instructions() ||
+              cfg.realtime.profile != cfg_.realtime.profile ||
+              cfg.openai_turn_mode != cfg_.openai_turn_mode ||
+              cfg.realtime.sensitivity != cfg_.realtime.sensitivity)) ||
             cfg.gemini_fallback_keys != cfg_.gemini_fallback_keys ||
             (!uses_openai(cfg) && (cfg.routing != cfg_.routing ||
             cfg.cloud_provider != cfg_.cloud_provider || cfg.cloud_workspace != cfg_.cloud_workspace ||
@@ -1984,7 +1991,9 @@ AssistantConfig AssistantManager::apply_session_profile(AssistantConfig c, bool 
 }
 
 std::string AssistantManager::build_session_prompt(const AssistantConfig& c, SessionStyle style) const {
-    const AssistantConfig effective = c;
+    AssistantConfig effective = c;
+    const bool rt = uses_openai(c) || uses_chatgpt_oauth(c);
+    if (rt && c.realtime.profile == "Катюша") effective.name = "Катюша";
     AssistantProfile profile;
     bool profile_active = false;
     {
@@ -1997,6 +2006,7 @@ std::string AssistantManager::build_session_prompt(const AssistantConfig& c, Ses
         cb_.get_runtime_context ? cb_.get_runtime_context() : std::string(),
         cb_.get_plugin_instructions ? cb_.get_plugin_instructions() : std::string(),
         std::time(nullptr)) + kConversationReplayInstructions;
+    if (rt && !c.realtime.instructions().empty()) sys_text += "\n" + c.realtime.instructions() + "\n";
     if (profile_active && !profile.system_prompt.empty()) {
         sys_text += "\n\nХАРАКТЕР ПЕРСОНАЖА:\n" + profile.system_prompt + "\n";
         if (!profile.human_speech) sys_text += "Говори кратко и по делу, без лишних эмоций.\n";
@@ -3040,6 +3050,9 @@ void AssistantManager::run_turn(uint64_t sid, TriggerSource src, std::string ini
                                 AssistantConfig cfg_snap, bool announcement,
                                 std::vector<ContextTurn> replay_context, SessionStyle style) {
     bool openai = uses_openai(cfg_snap);
+    const bool gateway = openai && cfg_snap.realtime.gateway;
+    const std::string rt_host = gateway ? cfg_snap.realtime.host() : openai_rt::kHost;
+    unsigned rt_reconnects = 0;
     bool openai_oauth_realtime = false;
     std::string oauth_rt_key;
     std::string oauth_rt_model;
@@ -3619,7 +3632,11 @@ void AssistantManager::run_turn(uint64_t sid, TriggerSource src, std::string ini
                 if (upgrade_info.status == 400 || upgrade_info.status == 401 || upgrade_info.status == 404) break;
             }
         } else if (openai) {
-            connected = ws.connect(openai_rt::kHost, openai_rt::kPort, ws_path, kCaBundlePath, err, 8000,
+            if (rt_host.empty() || ws_path.empty() || extra_headers.empty()) {
+                set_error("Проверьте адрес, модель и ключ Realtime", src != TriggerSource::Text);
+                break;
+            }
+            connected = ws.connect(rt_host, openai_rt::kPort, ws_path, kCaBundlePath, err, 8000,
                                    "", false, extra_headers, &upgrade_info, /*fetch_error_body=*/true);
         } else {
             std::string probe_model = eff_cfg.gemini_model.empty() ? "gemini-4-live" : eff_cfg.gemini_model;
@@ -3695,8 +3712,9 @@ void AssistantManager::run_turn(uint64_t sid, TriggerSource src, std::string ini
             params.transcription = cfg_snap.openai_transcription;
             params.turn_mode = cfg_snap.openai_turn_mode;
             params.vad_silence_ms = cfg_snap.vad_silence_ms;
+            params.sensitivity = cfg_snap.realtime.sensitivity;
             params.instructions = build_session_prompt(cfg_snap, style);
-            params.tools = openai_rt::convert_tool_decls(build_tool_decls(cfg_snap, "openai",
+            if (!gateway) params.tools = openai_rt::convert_tool_decls(build_tool_decls(cfg_snap, "openai",
                                                                           cb_.get_plugin_tools ? cb_.get_plugin_tools() : json::Value::make_arr()));
             if (command_error_mode) params.instructions = "Произнеси только переданную короткую фразу ошибки, дословно. Не добавляй объяснений.";
             params.keywords = openai_rt::clean_keywords(transcription_keywords(cfg_snap));
@@ -3705,7 +3723,7 @@ void AssistantManager::run_turn(uint64_t sid, TriggerSource src, std::string ini
             proto->reset_resampler();
             seen_barge_seq = barge_in_seq_.load();
             LOGI("Assistant", "OpenAI Realtime connected wss://%s%s (voice=%s)",
-                 openai_rt::kHost, ws_path.c_str(), cfg_snap.openai_voice.c_str());
+                 rt_host.c_str(), ws_path.c_str(), cfg_snap.openai_voice.c_str());
         } else if (!warm_active) {
             // Send BidiGenerateContentSetup
             if (!ws.send_text(setup_json_str)) {
@@ -3727,6 +3745,7 @@ void AssistantManager::run_turn(uint64_t sid, TriggerSource src, std::string ini
 
         setup_complete = warm_active;
         bool retry_warm_cold = false;
+        bool resume_gateway = false;
         bool retry_alternate = false;
         bool retry_without_search = false;
         bool retry_without_affective = false;
@@ -4537,6 +4556,7 @@ void AssistantManager::run_turn(uint64_t sid, TriggerSource src, std::string ini
         };
         auto dispatch_event = [&](const live::LiveEvent& ev) -> bool {
             using K = live::LiveEvent::Kind;
+            if (gateway && ev.kind == K::ToolCalls) return false;
             if (barge_suppress_old_turn && steady_now_ms() >= barge_suppress_deadline_ms) {
                 barge_suppress_old_turn = false;
                 barge_suppress_deadline_ms = 0;
@@ -4565,7 +4585,7 @@ void AssistantManager::run_turn(uint64_t sid, TriggerSource src, std::string ini
                     barge_suppress_deadline_ms = 0;
                 }
             }
-            const bool gate_enabled = !announcement && !command_error_mode && (cb_.short_music_command || cb_.execute_tool) && (!openai || cfg_snap.openai_transcription);
+            const bool gate_enabled = !gateway && !announcement && !command_error_mode && (cb_.short_music_command || cb_.execute_tool) && (!openai || cfg_snap.openai_transcription);
             if (ev.kind == K::Interrupted || ev.kind == K::TurnDropped) {
                 artist_context.clear();
                 command_gate.reset();
@@ -4862,6 +4882,16 @@ void AssistantManager::run_turn(uint64_t sid, TriggerSource src, std::string ini
                     std::string close_reason = (frame.payload.size() > 2) ? frame.payload.substr(2) : "";
                     if (!frame.close_reason.empty()) close_reason = frame.close_reason;
                     if (openai) {
+                        // Resume only completed voice exchanges. Never replay actions or pending audio.
+                        if (gateway && cfg_snap.realtime.reconnect && rt_reconnects < 2 &&
+                            (frame.close_code == 1000 || frame.close_code == 1001) &&
+                            setup_complete && had_interaction && !stop_after_turn && model_turn_done && turn_closed_ms == 0 &&
+                            !announcement && style == SessionStyle::Normal && src != TriggerSource::Text &&
+                            src != TriggerSource::Remote && cfg_snap.follow_up_sec > 0 &&
+                            steady_now_ms()-session_t0_ms < cfg_snap.max_session_sec*1000LL) {
+                            resume_gateway = session_done = true;
+                            break;
+                        }
                         const auto ei = openai_rt::classify_close(frame.close_code, close_reason, !setup_complete);
                         LOGI("Assistant", "OpenAI WebSocket closed (code=%u, reason=%s, kind=%d, fatal=%d)",
                              frame.close_code, close_reason.c_str(), static_cast<int>(ei.kind), ei.fatal ? 1 : 0);
@@ -5631,6 +5661,14 @@ void AssistantManager::run_turn(uint64_t sid, TriggerSource src, std::string ini
             retried_route = false;
             continue;
         }
+        if (resume_gateway && running_.load() && !session_abort_.load()) {
+            ++rt_reconnects;
+            flush_live_user();
+            flush_live_model();
+            replay_context = snapshot_context();
+            ws.close();
+            continue;
+        }
         if (retry_warm_cold && running_.load() && !session_abort_.load()) {
             ws.close();
             fatal_error = false;
@@ -5887,7 +5925,7 @@ json::Value AssistantManager::get_status_json() {
             o["defaultVoice"] = Value::make_str(default_voice("openai"));
             o["keyLabel"] = Value::make_str("OpenAI API Key");
             o["keyPlaceholder"] = Value::make_str("sk-proj-...");
-            o["keySet"] = Value::make_bool(!c.openai_api_key.empty());
+            o["keySet"] = Value::make_bool(!c.realtime_key().empty());
             o["routeLabel"] = Value::make_str("Соединение с OpenAI (свой SNI-прокси)");
             o["routeSupported"] = Value::make_bool(false);
             o["routeHint"] = Value::make_str("");

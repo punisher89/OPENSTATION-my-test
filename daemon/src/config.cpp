@@ -409,7 +409,8 @@ void DaemonConfig::sanitize_and_validate() {
         if (!is_one_of(assistant.voice_barge_in_mode, {"full", "commands", "off"})) {
             assistant.voice_barge_in_mode = "commands";
         }
-        if (!is_one_of(assistant.openai_model, {"gpt-realtime-2.1-mini", "gpt-realtime-2.1"})) {
+        if (!(assistant.realtime.gateway && RealtimePreferences::valid_model(assistant.openai_model)) &&
+            !is_one_of(assistant.openai_model, {"gpt-realtime-2.1-mini", "gpt-realtime-2.1"})) {
             LOGW("Config", "Unknown OpenAI model '%s', falling back to gpt-realtime-2.1-mini", assistant.openai_model.c_str());
             assistant.openai_model = "gpt-realtime-2.1-mini";
         }
@@ -858,6 +859,7 @@ json::Value DaemonConfig::to_json() const {
     ast["followUpSec"] = Value::make_int(assistant.follow_up_sec);
     ast["maxSessionSec"] = Value::make_int(assistant.max_session_sec);
     ast["vadSilenceMs"] = Value::make_int(assistant.vad_silence_ms);
+    ast["realtime"] = assistant.realtime.json_value();
     ast["openaiApiKey"] = Value::make_str(assistant.openai_api_key);
     ast["openaiModel"] = Value::make_str(assistant.openai_model);
     ast["openaiVoice"] = Value::make_str(assistant.openai_voice);
@@ -1311,6 +1313,7 @@ void DaemonConfig::from_json(const json::Value& v) {
         if (auto* x = ast->get("maxSessionSec"); x && x->is_num()) assistant.max_session_sec = x->as_int();
         if (auto* x = ast->get("vadSilenceMs"); x && x->is_num()) assistant.vad_silence_ms = x->as_int();
         // Empty OpenAI values preserve the stored ones (secrets are masked in status JSON).
+        if (auto* x = ast->get("realtime"); x && x->is_obj()) assistant.realtime.read(*x);
         if (auto* x = ast->get("openaiApiKey"); x && x->is_str() && !x->as_str().empty()) assistant.openai_api_key = x->as_str();
         if (auto* x = ast->get("openaiModel"); x && x->is_str() && !x->as_str().empty()) assistant.openai_model = x->as_str();
         if (auto* x = ast->get("openaiVoice"); x && x->is_str() && !x->as_str().empty()) assistant.openai_voice = x->as_str();
@@ -1591,6 +1594,7 @@ bool DaemonConfig::save() const {
         return false;
     }
     auto persisted = to_json();
+    persisted["assistant"]["realtime"] = assistant.realtime.json_value(true);
     for (const auto& [name,prefs] : saved_listeners) {
         auto& p = persisted["savedListeners"][name];
         p["voice"] = json::Value::make_str(prefs.voice);

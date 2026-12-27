@@ -406,11 +406,16 @@ json::Value convert_tool_decls(const json::Value& gemini_decls) {
 }
 
 std::string ws_path(const AssistantConfig& c) {
+    if (c.mode=="openai" && c.realtime.gateway) {
+        if (c.realtime.host().empty() || !RealtimePreferences::valid_model(c.openai_model)) return {};
+        return c.realtime.path() + "?model=" + percent_encode(c.openai_model);
+    }
     return kWsPathPrefix + percent_encode(c.openai_model.empty() ? std::string(kDefaultModel) : c.openai_model);
 }
 
 std::vector<std::pair<std::string, std::string>> handshake_headers(const AssistantConfig& c) {
-    const std::string key = sanitize_api_key(c.openai_api_key);
+    if (c.realtime.gateway && (c.mode!="openai" || c.realtime.host().empty())) return {};
+    const std::string key = sanitize_api_key(c.realtime_key());
     if (key.empty()) return {};
     return {{"Authorization", "Bearer " + key}};
 }
@@ -799,7 +804,7 @@ json::Value Session::build_session_update() const {
     if (params_.turn_mode == "server_vad") {
         Value td = Value::make_obj();
         td["type"] = Value::make_str("server_vad");
-        td["threshold"] = Value::make_num(0.5);
+        td["threshold"] = Value::make_num((100 - std::clamp(params_.sensitivity, 1, 99)) / 100.0);
         td["prefix_padding_ms"] = Value::make_int(300);
         td["silence_duration_ms"] = Value::make_int(
             std::clamp(params_.vad_silence_ms - 300, 300, 2000));

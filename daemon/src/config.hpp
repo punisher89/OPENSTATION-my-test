@@ -9,6 +9,7 @@
 #include <vector>
 #include "platform/device_profile.hpp"
 #include "utils/json_min.hpp"
+#include "assistant/realtime_preferences.hpp"
 
 namespace openstation {
 
@@ -219,7 +220,11 @@ struct AssistantConfig {
     int vad_silence_ms = 900;
     std::vector<std::string> memory_notes;
     // OpenAI Realtime (ChatGPT) backend, selected by mode == "openai".
+    RealtimePreferences realtime;
     std::string openai_api_key;
+    const std::string& realtime_key() const {
+        return realtime.gateway ? realtime.gateway_key : openai_api_key;
+    }
     std::string openai_model = "gpt-realtime-2.1-mini";
     std::string openai_voice = "marin";
     std::string openai_proxy_host;     // personal SNI relay host; "" = direct route only

@@ -22,6 +22,46 @@ void assert_not_contains(const std::string& hay, const std::string& needle) {
 int main() {
     using namespace openstation;
 
+    {
+        TestDirectory temp("profiles");
+        DaemonConfig live;
+        live.path = temp.path()+"/profiles.json";
+        live.assistant.system_prompt = "Свой исходный промпт";
+        live.assistant.openai_api_key = "original";
+        auto& rt = live.assistant.realtime;
+        assert(rt.profile.empty() && rt.instructions().empty());
+        rt.profile = "Катюша";
+        rt.profiles["Катюша"] = "Говори кратко";
+        rt.profiles["Друг"] = "Дружелюбно";
+        rt.gateway = rt.reconnect = true;
+        rt.endpoint = "wss://voice.example.org/custom/realtime";
+        rt.gateway_key = "gateway-secret";
+        rt.sensitivity = 75;
+        live.assistant.openai_model = "voice-mini";
+        assert(live.save());
+        DaemonConfig copy;
+        copy.path = live.path;
+        assert(copy.load());
+        const auto& r = copy.assistant.realtime;
+        assert(copy.assistant.openai_model=="voice-mini" && r.sensitivity==75);
+        assert(r.instructions()=="Говори кратко" && copy.assistant.system_prompt == live.assistant.system_prompt);
+        assert(r.gateway && r.reconnect && copy.assistant.realtime_key()=="gateway-secret");
+        assert(copy.to_json().dump(-1).find("gateway-secret")==std::string::npos);
+        auto patch = json::Value::make_obj();
+        patch["assistant"]["realtime"]["profile"]=json::Value::make_str("Друг");
+        copy.from_json(patch);
+        assert(r.instructions()=="Дружелюбно" && r.gateway_key=="gateway-secret");
+        patch["assistant"]["realtime"]["endpoint"]=json::Value::make_str("wss://new.example.org/v1/realtime");
+        copy.from_json(patch);
+        assert(r.gateway_key.empty() && copy.assistant.realtime_key().empty());
+        patch["assistant"]["realtime"]["gateway"]=json::Value::make_bool(false);
+        patch["assistant"]["realtime"]["profile"]=json::Value::make_str("");
+        copy.from_json(patch);
+        assert(copy.assistant.realtime_key()=="original" && r.instructions().empty());
+        for (auto bad:{"ws://x.org/a","wss://x.org/a?token=x","wss://foo@x.org/a",
+                       "wss://127.0.0.1/a","wss://x.org/a\r\nFake","wss://x.org/../x"})
+            assert(!RealtimePreferences::valid_endpoint(bad));
+    }
     DaemonConfig defaults;
     {
         TestDirectory temp("settings");

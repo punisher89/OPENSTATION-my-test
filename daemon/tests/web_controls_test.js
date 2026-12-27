@@ -1420,3 +1420,31 @@ test("agent orchestrator defaults to gemini-4-live + gemini-3.6-flash with 15 ag
   assert.equal(lookup("оркестратор 3.6 flash")[0].id, "astAgentOrchestrator");
   assert.equal(lookup("ротация резервный ключ gemini")[0].id, "astGeminiFallbackKeys");
 });
+
+test("Realtime profiles round trip independently and isolate the gateway key", () => {
+  const code = fragment("app.js", "let rtProfiles =", "function micInputLabel(");
+  const fields = {};
+  const $ = id => fields[id] ||= {value:"",options:[],add(o){this.options.push(o);},closest(){return this;}};
+  const ctx = { $, uiProviderMode:()=>"openai", isChatGptOAuthActive:()=>false, KEY_SAVED_PLACEHOLDER:"saved",
+    Option:function(label,value){this.label=label;this.value=value;},TextEncoder,scheduleConfigPush(){} };
+  vm.runInNewContext(code,ctx);
+  $("astPrompt").value="standard";
+  ctx.rtLoad({realtime:{profiles:{"Катюша":"first"},profile:"Катюша",language:"auto",sensitivity:60}});
+  $("astRtPrompt").value="second";
+  $("astRtPrompt").oninput();
+  const a={mode:"openai",routing:"live",openaiVoice:"marin",openaiModel:"m"};
+  ctx.rtSaveFields(a);
+  assert.equal(a.realtime.profiles["Катюша"],"second");
+  assert.equal($("astPrompt").value,"standard");
+  assert.ok(ctx.rtVerify(a,JSON.parse(JSON.stringify(a))));
+  assert.ok(!ctx.rtVerify(a,{...a,openaiVoice:"cedar"}));
+  assert.ok(!ctx.rtVerify(a,{...a,routing:"pc"}));
+  $("astRtServer").value="custom";
+  $("astRtPlus").onclick();
+  $("astRtKey").value="only-gateway";
+  assert.equal(ctx.rtServer().key,"only-gateway");
+  $("astRtUrl").oninput();
+  assert.ok(!ctx.rtServer().key);
+  $("astRtServer").value="direct";
+  assert.deepEqual({...ctx.rtServer()},{gateway:false});
+});
