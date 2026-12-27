@@ -136,7 +136,7 @@
 
 namespace {
 
-constexpr const char* kFirmwareVersion = "2.0.43";
+constexpr const char* kFirmwareVersion = "2.0.44";
 constexpr const char* kBtExplicitOffPath = "/data/local/openstation/.bt_explicit_off";
 constexpr const char* kPostOtaWizardPath = "/data/local/openstation/post_ota_wizard.ver";
 constexpr const char* kLastBootedFwPath = "/data/local/openstation/.last_booted_fw_ver";
@@ -13580,7 +13580,8 @@ fi
                 uint8_t r = static_cast<uint8_t>(std::clamp(v.get("r") ? v.get("r")->as_int(0) : 0, 0, 255));
                 uint8_t g = static_cast<uint8_t>(std::clamp(v.get("g") ? v.get("g")->as_int(220) : 220, 0, 255));
                 uint8_t b = static_cast<uint8_t>(std::clamp(v.get("b") ? v.get("b")->as_int(255) : 255, 0, 255));
-                leds.trigger_screen_text(txt, r, g, b, dur);
+                const bool one_shot = v.get("oneShot") && v.get("oneShot")->as_bool(false);
+                leds.trigger_screen_text(txt, r, g, b, dur, one_shot);
                 return HttpResponse::json("{\"ok\":true}");
             }
             if (req.method == "POST" && req.path == "/api/music/state") {

@@ -4868,10 +4868,14 @@
 
   if ($("btnFlashScreenText")) {
     $("btnFlashScreenText").addEventListener("click", async () => {
-      const txt = $("scrText")?.value.trim() || "OPEN STATION";
+      const txt = $("scrText")?.value.trim();
+      if (!txt) {
+        showToast("Введите текст для экрана", true);
+        return;
+      }
       const rgb = hexToRgb($("scrColor")?.value || "#ffffff");
       try {
-        await api("/api/screen/text", "POST", { text: txt, durationMs: 4500, r: rgb.r, g: rgb.g, b: rgb.b });
+        await api("/api/screen/text", "POST", { text: txt, durationMs: 4500, oneShot: true, r: rgb.r, g: rgb.g, b: rgb.b });
         showToast(`Текст «${txt}» отправлен на экран станции`);
       } catch (e) {
         showToast("Ошибка экрана: " + e.message, true);

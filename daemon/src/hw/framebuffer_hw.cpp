@@ -666,13 +666,13 @@ void FramebufferHw::trigger_flash(uint8_t r, uint8_t g, uint8_t b, int duration_
     cv_.notify_all();
 }
 
-int FramebufferHw::trigger_screen_text(const std::string& text, uint8_t r, uint8_t g, uint8_t b, int duration_ms) {
+int FramebufferHw::trigger_screen_text(const std::string& text, uint8_t r, uint8_t g, uint8_t b, int duration_ms, bool one_shot) {
     static constexpr int kScreenW = 25;
     {
         std::lock_guard<std::mutex> lk(mu_);
         scr_override_text_ = text;
         scr_override_color_ = Rgb{r, g, b};
-        scr_override_one_shot_ = false;
+        scr_override_one_shot_ = one_shot;
         scr_override_speed_ = 22.0;
         // A scrolling banner must outlive one full pass (text width + screen width),
         // otherwise its tail is cut off: 4.5 s at 22 px/s only fits ~16 characters.
