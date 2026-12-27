@@ -1,0 +1,43 @@
+name: Publish Max 2.0.43 Ganvest
+on:
+  push:
+    branches: [ganvest-publish]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: max-native-candidates
+          run-id: 52019837623
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Verify package and upload corrected assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir ota
+          gh release download max-v2.0.43 --dir ota
+          cp candidate/openstationd ota/openstationd
+          STRIP="$(find "$ANDROID_HOME/ndk" -name llvm-strip | head -1)"
+          "$STRIP" --strip-unneeded ota/openstationd
+          python3 - <<'PY'
+          import json, pathlib, hashlib
+          p = pathlib.Path('ota')
+          m = json.loads(pathlib.Path('firmware/manifest.json').read_text())
+          assert m['version'] == '2.0.43' and m['device'] == 'yandexstation_2'
+          for key, f in m['files'].items():
+              b = (p / f['fileName']).read_bytes()
+              if key == 'daemon':
+                  assert len(b) < 33554432 and b'2.0.43\0' in b
+                  f.update(size=len(b), sha256=hashlib.sha256(b).hexdigest())
+              assert len(b) == f['size'] and hashlib.sha256(b).hexdigest() == f['sha256']
+          (p / 'manifest.json').write_text(json.dumps(m, ensure_ascii=False, indent=2) + '\n')
+          PY
+          gh release upload max-v2.0.43 ota/openstationd ota/manifest.json --clobber
+          gh release edit max-v2.0.43 --title 'OpenStation Max 2.0.43 · ГАНВЭСТ' --notes 'Исправлено отображение ★ и синхронизация режима ГАНВЭСТ. При выключении возвращаются часы. Остальные компоненты взяты из OTA 2.0.42.'
