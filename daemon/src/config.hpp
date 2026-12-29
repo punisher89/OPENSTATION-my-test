@@ -10,6 +10,7 @@
 #include "platform/device_profile.hpp"
 #include "utils/json_min.hpp"
 #include "assistant/realtime_preferences.hpp"
+#include "assistant/aitunnel_audio.hpp"
 
 namespace openstation {
 
@@ -221,6 +222,7 @@ struct AssistantConfig {
     std::vector<std::string> memory_notes;
     // OpenAI Realtime (ChatGPT) backend, selected by mode == "openai".
     RealtimePreferences realtime;
+    AitunnelAudioPreferences aitunnel_audio;
     std::string openai_api_key;
     const std::string& realtime_key() const {
         return realtime.gateway ? realtime.gateway_key : openai_api_key;
@@ -241,11 +243,12 @@ struct AssistantConfig {
 
 // Cloud voice backends that share the wake word / session / tool pipeline.
 inline bool is_voice_mode(const std::string& mode) {
-    return mode == "gemini" || mode == "openai";
+    return mode == "gemini" || mode == "openai" || mode == "aitunnel_audio";
 }
 
 // Voice of the active backend (each backend has its own voice catalogue).
 inline const std::string& active_voice(const AssistantConfig& c) {
+    if (c.mode == "aitunnel_audio") return c.aitunnel_audio.voice;
     if (c.mode == "openai") return c.openai_voice;
     if (c.routing == "chatgpt_oauth") return c.openai_oauth_voice;
     return c.voice_name;

@@ -1255,6 +1255,7 @@
                     <select id="astMode">
                       <option value="gemini">Встроенный ассистент (Gemini Live / ChatGPT OAuth)</option>
                       <option value="openai">ChatGPT по API-ключу (OpenAI Realtime API)</option>
+                      <option value="aitunnel_audio">AITUNNEL GPT Audio (голос через HTTPS)</option>
                       <option value="wyoming">Home Assistant (Wyoming)</option>
                       <option value="off">Выкл</option>
                     </select>
@@ -1273,6 +1274,30 @@
                     <div class="hint" id="astModelHint">Идентификатор модели Gemini Live (по умолчанию gemini-4-live, с автооткатом на gemini-3.8-live).</div>
                   </div>
                 </div>
+
+                <section id="astAudioPanel" data-provider="aitunnel_audio" style="display:none;">
+                  <h3>AITUNNEL GPT Audio</h3>
+                  <div class="form-row">
+                    <label>API URL</label>
+                    <input type="text" readonly value="https://api.aitunnel.ru/v1/chat/completions" />
+                    <div class="hint">Официальный HTTPS API. Запись WAV передаётся после окончания реплики; голосовой ответ генерирует сама модель. Не WebSocket. Запросы тарифицируются AITUNNEL.</div>
+                  </div>
+                  <div class="form-row">
+                    <label for="astAudioProfile">Профиль</label>
+                    <select id="astAudioProfile"><option value="original">Стандартный</option><option value="katyusha">Катюша</option></select>
+                    <div class="hint">Катюша задаёт характер общения независимо от существующих профилей Ganvest и Realtime. Слово активации не меняется.</div>
+                  </div>
+                  <div class="form-row">
+                    <label for="astAudioPromptMode">Системный промпт</label>
+                    <select id="astAudioPromptMode"><option value="original">Оригинальный промпт станции</option><option value="custom">Пользовательский промпт AITUNNEL</option></select>
+                    <textarea id="astAudioPrompt" rows="5" maxlength="1600" placeholder="Напишите собственные инструкции" hidden></textarea>
+                  </div>
+                  <div class="form-row">
+                    <button class="btn btn-sm" type="button" id="astAudioClearKey">Удалить сохранённый ключ AITUNNEL</button>
+                    <div class="hint">Режим предназначен для голосового диалога. Команды управления умным домом через модель не подключены; перебивание — по имени или «стоп».</div>
+                  </div>
+                  <datalist id="aitunnelAudioModels"><option value="gpt-audio"></option><option value="gpt-audio-mini"></option></datalist>
+                </section>
 
                 <!-- Blocks marked data-provider are shown by app.js only for the active
                      backend (gemini | openai). -->
@@ -2820,6 +2845,7 @@
               <select id="wizProvider">
                 <option value="gemini">Встроенный ассистент (Gemini Live / ChatGPT по подписке OAuth)</option>
                 <option value="openai">ChatGPT по API-ключу (OpenAI Realtime API)</option>
+                      <option value="aitunnel_audio">AITUNNEL GPT Audio (голос через HTTPS)</option>
               </select>
               <div class="hint" id="wizProviderHint" hidden>Платный бэкенд OpenAI Realtime по API-ключу (тариф не ниже Build). Если у вас подписка ChatGPT Plus/Pro без API-ключа, выберите «Встроенный ассистент» и подключите ChatGPT (OAuth) на вкладке «Алиса → Обработка запросов».</div>
             </div>

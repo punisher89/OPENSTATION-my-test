@@ -330,7 +330,7 @@ void DaemonConfig::sanitize_and_validate() {
     } else if (!assistant.cloud_provider.empty()) {
         assistant.cloud_api_keys[assistant.cloud_provider] = assistant.cloud_api_key;
     }
-    if (!is_one_of(assistant.mode, {"gemini", "openai", "wyoming", "off"})) {
+    if (!is_one_of(assistant.mode, {"gemini", "openai", "aitunnel_audio", "wyoming", "off"})) {
         assistant.mode = "gemini";
     }
     if (assistant.mode == "gemini" && assistant.routing == "live" && !assistant.openai_api_key.empty() &&
@@ -860,6 +860,7 @@ json::Value DaemonConfig::to_json() const {
     ast["maxSessionSec"] = Value::make_int(assistant.max_session_sec);
     ast["vadSilenceMs"] = Value::make_int(assistant.vad_silence_ms);
     ast["realtime"] = assistant.realtime.json_value();
+    ast["aitunnelAudio"] = assistant.aitunnel_audio.json_value();
     ast["openaiApiKey"] = Value::make_str(assistant.openai_api_key);
     ast["openaiModel"] = Value::make_str(assistant.openai_model);
     ast["openaiVoice"] = Value::make_str(assistant.openai_voice);
@@ -1314,6 +1315,7 @@ void DaemonConfig::from_json(const json::Value& v) {
         if (auto* x = ast->get("vadSilenceMs"); x && x->is_num()) assistant.vad_silence_ms = x->as_int();
         // Empty OpenAI values preserve the stored ones (secrets are masked in status JSON).
         if (auto* x = ast->get("realtime"); x && x->is_obj()) assistant.realtime.read(*x);
+        if (auto* x = ast->get("aitunnelAudio"); x && x->is_obj()) assistant.aitunnel_audio.read(*x);
         if (auto* x = ast->get("openaiApiKey"); x && x->is_str() && !x->as_str().empty()) assistant.openai_api_key = x->as_str();
         if (auto* x = ast->get("openaiModel"); x && x->is_str() && !x->as_str().empty()) assistant.openai_model = x->as_str();
         if (auto* x = ast->get("openaiVoice"); x && x->is_str() && !x->as_str().empty()) assistant.openai_voice = x->as_str();
@@ -1595,6 +1597,7 @@ bool DaemonConfig::save() const {
     }
     auto persisted = to_json();
     persisted["assistant"]["realtime"] = assistant.realtime.json_value(true);
+    persisted["assistant"]["aitunnelAudio"] = assistant.aitunnel_audio.json_value(true);
     for (const auto& [name,prefs] : saved_listeners) {
         auto& p = persisted["savedListeners"][name];
         p["voice"] = json::Value::make_str(prefs.voice);

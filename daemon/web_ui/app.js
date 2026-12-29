@@ -315,7 +315,9 @@
     }
   }
   function showRouting() {
-    const mode = $("astRouting").value;
+    const audio = uiProviderMode() === "aitunnel_audio";
+    const mode = audio ? "aitunnel_audio" : $("astRouting").value;
+    $("astRouting").disabled=audio;
     $("astPcFields").hidden = mode !== "pc";
     $("astCloudFields").hidden = mode !== "cloud";
     if ($("astChatGptOAuthFields")) $("astChatGptOAuthFields").hidden = mode !== "chatgpt_oauth";
@@ -323,6 +325,7 @@
       pc: "Быстрые команды и вопросы на домашнем ПК (голосовой ввод через облачное распознавание Gemini).",
       cloud: "Выберите модель для ответов и сохраните её ключ. Для голосовых запросов используйте Gemini или включите распознавание речи DeepSeek.",
       chatgpt_oauth: "Экспериментальный голосовой режим по подписке ChatGPT Plus/Pro (OAuth): нативная голосовая модель OpenAI Realtime через Smart DNS, без VPN и API-ключа (при недоступности Realtime — авто-переход на Codex + озвучку).",
+      aitunnel_audio: "Голосовой диалог AITUNNEL GPT Audio по HTTPS; другие маршруты сохранены, но не используются.",
       live: "Прямой голосовой диалог с Gemini Live без промежуточной оффлайн-модели: быстрее отклик, выше точность речи и распознавание экрана ТВ."
     })[mode] || "";
   }
@@ -1391,7 +1394,13 @@
       ast.listener = $("listenerPick").value || "Общий";
       const newKey = $("astApiKey")?.value.trim() || "";
       if (newKey) { sentAssistantKey = newKey; sentAssistantProvider = pid; }
-      if (isOpenAi) {
+      if (pid === "aitunnel_audio") {
+        ast.aitunnelAudio = audioFields(newKey);
+        delete ast.openaiOauthVoice;
+        delete ast.openaiOauthRealtimeModel;
+        delete ast.openaiOauthModel;
+        delete ast.openaiOauthProxy;
+      } else if (isOpenAi) {
         if (newKey) ast.openaiApiKey = newKey;
         ast.openaiModel = ($("astModel")?.value.trim()) || $("astOpenAiModel")?.value || prov.defaultModel || "gpt-realtime-2.1-mini";
         ast.openaiVoice = validVoiceFor(pickedMainVoice, "openai")
@@ -1475,7 +1484,14 @@
     try {
       configPushInFlight++;
       const next = await api("/api/config", "POST", payload);
-      if (payload.assistant?.mode === "openai" || payload.assistant?.routing === "chatgpt_oauth") {
+      if (payload.assistant?.mode === "aitunnel_audio") {
+        const sent=payload.assistant.aitunnelAudio, got=next?.config?.assistant?.aitunnelAudio;
+        if (!got || next.config.assistant.mode!=="aitunnel_audio" ||
+            ["model","voice","profile","promptMode","customPrompt"].some(k=>sent[k]!==got[k]) || (sent.key && !got.keySet)) {
+          dirtySections.add("assistant");
+          throw new Error("Проверьте параметры AITUNNEL GPT Audio");
+        }
+      } else if (payload.assistant?.mode === "openai" || payload.assistant?.routing === "chatgpt_oauth") {
         if (!rtVerify(payload.assistant, next?.config?.assistant)) {
           dirtySections.add("assistant");
           throw new Error("Проверьте сохранение профиля, подключения, модели и голоса Realtime");
@@ -2066,6 +2082,27 @@
     sel.value = name || "";
     rtProfileFields();
   }
+  function audioFields(key) {
+    const saved=state?.config?.assistant?.aitunnelAudio || {};
+    const a={
+      model: $("astModel")?.value.trim() || saved.model || "gpt-audio",
+      voice: $("astVoice")?.value || saved.voice || "coral",
+      profile: $("astAudioProfile")?.value || "original",
+      promptMode: $("astAudioPromptMode")?.value || "original",
+      customPrompt: $("astAudioPrompt")?.value || ""
+    };
+    if (key) a.key=key;
+    return a;
+  }
+  function audioLoad(c) {
+    const a=c.aitunnelAudio || {};
+    if (!$("astAudioPanel")) return;
+    $("astAudioProfile").value=a.profile || "original";
+    $("astAudioPromptMode").value=a.promptMode || "original";
+    $("astAudioPrompt").value=a.customPrompt || "";
+    $("astAudioPrompt").hidden=$("astAudioPromptMode").value !== "custom";
+    $("astAudioClearKey").disabled=!a.keySet;
+  }
   function rtVisibility() {
     if (!$("astRtPanel")) return;
     const direct = uiProviderMode() === "openai";
@@ -2256,6 +2293,11 @@
       ]
     }
   };
+  FALLBACK_PROVIDERS.aitunnel_audio = {
+    id: "aitunnel_audio", label: "AITUNNEL GPT Audio", keyLabel: "AITUNNEL API Key", keyPlaceholder: "sk-aitunnel-…",
+    models: ["gpt-audio", "gpt-audio-mini"], defaultModel: "gpt-audio", defaultVoice: "coral", keySet: false,
+    voices: FALLBACK_PROVIDERS.openai.voices.filter(v => !["marin", "cedar"].includes(v.id))
+  };
   const VOICE_GENDER_PREFERENCE = {
     gemini: ["Charon", "Fenrir", "Puck", "Orus", "Aoede", "Kore", "Leda", "Zephyr"],
     openai: ["marin", "cedar", "coral", "sage", "shimmer", "ash", "echo", "verse", "ballad", "alloy"]
@@ -2271,7 +2313,7 @@
   let wizProviderTouched = false;
 
   function providerOf(cfgAst) {
-    return cfgAst?.mode === "openai" ? "openai" : "gemini";
+    return cfgAst?.mode === "aitunnel_audio" ? "aitunnel_audio" : cfgAst?.mode === "openai" ? "openai" : "gemini";
   }
   function effectiveAssistantConfig(d) {
     const c = { ...(d?.config?.assistant || {}) };
@@ -2279,6 +2321,7 @@
     if (p?.active) {
       // This field is the activation name, which a persona may intentionally keep.
       c.followUpSec = p.followUpSec ?? c.followUpSec;
+      if (c.mode === "aitunnel_audio") return c;
       const key = c.mode === "openai" ? "openaiVoice" : c.routing === "chatgpt_oauth" ? "openaiOauthVoice" : "voiceName";
       c[key] = p.effectiveVoiceName || c[key];
     }
@@ -2293,7 +2336,7 @@
     return [FALLBACK_PROVIDERS.gemini];
   }
   function providerEntry(pid) {
-    const id = pid === "openai" ? "openai" : "gemini";
+    const id = pid === "aitunnel_audio" ? pid : pid === "openai" ? "openai" : "gemini";
     return providersFromStatus().find((p) => p.id === id) || FALLBACK_PROVIDERS[id];
   }
   function activeProvider() {
@@ -2310,7 +2353,7 @@
     return m === "gemini" && r === "chatgpt_oauth";
   }
   function voicesForProvider(pid) {
-    const id = pid === "openai" ? "openai" : "gemini";
+    const id = pid === "aitunnel_audio" ? pid : pid === "openai" ? "openai" : "gemini";
     const a = state?.assistant || {};
     const clean = (list) => (Array.isArray(list) ? list.filter((v) => v && typeof v.id === "string") : []);
     const voiceProv = a.voiceProvider || a.provider;
@@ -2319,10 +2362,11 @@
     return own.length ? own : FALLBACK_PROVIDERS[id].voices;
   }
   function requiresVoiceKey(pid, cfgAst) {
-    return pid === "openai" || (cfgAst?.routing || "live") === "live";
+    return pid === "aitunnel_audio" || pid === "openai" || (cfgAst?.routing || "live") === "live";
   }
   function providerKeySet(pid, cfgAst) {
     const c = cfgAst || {};
+    if (pid === "aitunnel_audio") return !!c.aitunnelAudio?.keySet;
     if (pid === "openai" && c.realtime?.gateway) return !!c.realtime.keySet;
     const fromCfg = pid === "openai" ? !!c.openaiApiKeySet : !!(c.geminiApiKeySet || c.geminiApiKey);
     return providerEntry(pid).keySet === true || fromCfg;
@@ -2341,7 +2385,7 @@
     return voiceGender(pid || activeProvider().id, voiceId) === "female";
   }
   function defaultVoiceFor(pid, gender) {
-    const id = pid === "openai" ? "openai" : "gemini";
+    const id = pid === "aitunnel_audio" ? pid : pid === "openai" ? "openai" : "gemini";
     const ofGender = voicesForProvider(id).filter((v) => v.gender === gender);
     if (!ofGender.length) return gender === "male" ? "Charon" : "Aoede";
     for (const want of (VOICE_GENDER_PREFERENCE[id] || [])) {
@@ -2419,9 +2463,11 @@
       setBlockVisible(el, el.dataset.provider === pid);
     });
 
+    const isAudio = pid === "aitunnel_audio";
+    showRouting();
     const keyLabel = prov.keyLabel || (isOpenAi ? "OpenAI API Key" : "Gemini API Key");
     const keyPlaceholder = providerKeySet(pid, cfgAst) ? KEY_SAVED_PLACEHOLDER
-      : (isOpenAi ? (prov.keyPlaceholder || "sk-proj-...") : "Вставьте Gemini API key");
+      : ((isOpenAi || isAudio) ? (prov.keyPlaceholder || "sk-proj-...") : "Вставьте Gemini API key");
     if ($("astApiKeyLabel")) $("astApiKeyLabel").textContent = keyLabel;
     if ($("astApiKey")) $("astApiKey").placeholder = keyPlaceholder;
     if ($("wizApiKeyLabel")) $("wizApiKeyLabel").textContent = keyLabel;
@@ -2447,29 +2493,29 @@
     if ($("wizProviderHint")) $("wizProviderHint").hidden = !isOpenAi;
 
     if ($("astModelLabel")) {
-      $("astModelLabel").textContent = isOpenAi ? "Модель OpenAI Realtime" : "Модель Gemini Live";
+      $("astModelLabel").textContent = isAudio ? "Модель AITUNNEL GPT Audio" : isOpenAi ? "Модель OpenAI Realtime" : "Модель Gemini Live";
     }
     if ($("astModelHint")) {
-      $("astModelHint").textContent = isOpenAi
+      $("astModelHint").textContent = isAudio ? "gpt-audio или gpt-audio-mini (голосовые модели Chat Completions)." : isOpenAi
         ? "Подставляется из списка ниже; свою модель можно ввести вручную."
         : "Идентификатор модели Gemini Live; доступность зависит от выбранного API.";
     }
-    const modelNow = isOpenAi ? (cfgAst.openaiModel || prov.defaultModel || "") : (cfgAst.geminiModel || GEMINI_MODEL);
+    const modelNow = isAudio ? (cfgAst.aitunnelAudio?.model || "gpt-audio") : isOpenAi ? (cfgAst.openaiModel || prov.defaultModel || "") : (cfgAst.geminiModel || GEMINI_MODEL);
     if ($("astModel") && (changed || (o.populate && !saveTimer && document.activeElement !== $("astModel")))) {
       $("astModel").value = modelNow;
     }
     if (isOpenAi) fillModelSelect($("astOpenAiModel"), prov.models, $("astModel")?.value.trim() || modelNow);
-    if ($("astModel")) $("astModel").readOnly = false;
+    if ($("astModel")) { $("astModel").readOnly = false; $("astModel").setAttribute("list",isAudio?"aitunnelAudioModels":"geminiLiveModels"); }
 
     const oauthActive = isChatGptOAuthActive(rawMode === undefined ? uiProviderMode() : rawMode);
-    const astVoicePid = (isOpenAi || oauthActive) ? "openai" : "gemini";
+    const astVoicePid = isAudio ? pid : (isOpenAi || oauthActive) ? "openai" : "gemini";
     const astVoices = voicesForProvider(astVoicePid);
     const astSig = (oauthActive ? "oauth" : astVoicePid) + ":" + astVoices.map((v) => v.id).join(",");
     if (astSig !== astVoiceListSig) {
       astVoiceListSig = astSig;
       const astPreferred = oauthActive
         ? ($("astOauthVoice")?.value || cfgAst.openaiOauthVoice || "marin")
-        : (isOpenAi ? (cfgAst.openaiVoice || prov.defaultVoice) : (cfgAst.voiceName || prov.defaultVoice));
+        : (isAudio ? (cfgAst.aitunnelAudio?.voice || "coral") : isOpenAi ? (cfgAst.openaiVoice || prov.defaultVoice) : (cfgAst.voiceName || prov.defaultVoice));
       rebuildVoiceSelect($("astVoice"), astVoices, astPreferred);
     }
 
@@ -2477,7 +2523,7 @@
     const wizSig = pid + ":" + wizVoices.map((v) => v.id).join(",");
     if (wizSig !== wizVoiceListSig) {
       wizVoiceListSig = wizSig;
-      const wizPreferred = isOpenAi ? (cfgAst.openaiVoice || prov.defaultVoice) : (cfgAst.voiceName || prov.defaultVoice);
+      const wizPreferred = isAudio ? (cfgAst.aitunnelAudio?.voice || "coral") : isOpenAi ? (cfgAst.openaiVoice || prov.defaultVoice) : (cfgAst.voiceName || prov.defaultVoice);
       rebuildVoiceSelect($("wizVoice"), wizVoices, wizPreferred);
     }
 
@@ -2566,7 +2612,7 @@
     if (ban) {
       const pid = providerOf(cfgAst);
       const prov = providerEntry(pid);
-      const isVoiceMode = !!cfgAst && (cfgAst.mode === "gemini" || cfgAst.mode === "openai");
+      const isVoiceMode = !!cfgAst && (cfgAst.mode === "gemini" || cfgAst.mode === "openai" || cfgAst.mode === "aitunnel_audio");
       const isOauthRoute = !!cfgAst && cfgAst.mode === "gemini" && cfgAst.routing === "chatgpt_oauth";
       const oauthLogged = !!ast?.chatgptOAuth?.loggedIn;
       const needsOauth = isOauthRoute && !oauthLogged;
@@ -2875,10 +2921,13 @@
         chatgpt_oauth_realtime:"ChatGPT Realtime (OAuth)",
         chatgpt_oauth_codex:"ChatGPT Codex + TTS (OAuth)",
         gemini_text:"текст в Gemini",
+        aitunnel_audio:"AITUNNEL GPT Audio",
         live:(c.mode === "openai" ? "OpenAI Realtime" : "Gemini Live")
       })[ast.lastRoute];
       const info = [];
-      if (c.mode === "openai") {
+      if (c.mode === "aitunnel_audio") {
+        info.push(providerKeySet("aitunnel_audio",c) ? "AITUNNEL GPT Audio" : "Нужен ключ AITUNNEL");
+      } else if (c.mode === "openai") {
         if (!providerKeySet("openai",c)) info.push("Нужен ключ Realtime");
         else info.push("OpenAI Realtime");
       } else if (c.mode && c.mode !== "gemini") {
@@ -3103,9 +3152,9 @@
         if ($("astVoice")) {
           $("astVoice").value = oauthActive
             ? (cfgAst.openaiOauthVoice || "marin")
-            : (isOpenAi ? (cfgAst.openaiVoice || prov.defaultVoice || "marin") : (cfgAst.voiceName || "Aoede"));
+            : (pid === "aitunnel_audio" ? (cfgAst.aitunnelAudio?.voice || "coral") : isOpenAi ? (cfgAst.openaiVoice || prov.defaultVoice || "marin") : (cfgAst.voiceName || "Aoede"));
         }
-        if (!saveTimer && !configPushInFlight && !dirtySections.has("assistant")) rtLoad(cfgAst);
+        if (!saveTimer && !configPushInFlight && !dirtySections.has("assistant")) { rtLoad(cfgAst); audioLoad(cfgAst); }
         if ($("astPrompt")) $("astPrompt").value = cfgAst.systemPrompt || "";
         syncPromptPresetButtons(cfgAst.systemPrompt || "");
         if ($("astWakeGuard")) $("astWakeGuard").checked = cfgAst.kwsIdleGuard !== false;
@@ -3916,6 +3965,20 @@
     updateVoiceBargeInHint();
   }
 
+  if ($("astAudioPanel")) {
+    ["astAudioProfile","astAudioPromptMode","astAudioPrompt"].forEach(id=>{
+      $(id).addEventListener("change",()=>{
+        $("astAudioPrompt").hidden=$("astAudioPromptMode").value!=="custom";
+        scheduleConfigPush("assistant");
+      });
+    });
+    $("astAudioClearKey").addEventListener("click",async()=>{
+      if (!confirm("Удалить сохранённый ключ AITUNNEL?")) return;
+      $("astApiKey").value="";
+      const next=await pushPartialConfig({assistant:{aitunnelAudio:{clearKey:true}}},"Ключ AITUNNEL удалён");
+      if(next) audioLoad(next.config.assistant);
+    });
+  }
   if ($("astMode")) {
     $("astMode").addEventListener("change", () => {
       const mode = uiProviderMode();
@@ -5921,6 +5984,12 @@
   });
 
   function buildAssistantTestBody(pid, source) {
+    if (pid === "aitunnel_audio") {
+      const key=$(source === "wiz" ? "wizApiKey" : "astApiKey")?.value.trim() || "";
+      const a=source==="wiz" ? {model:state?.config?.assistant?.aitunnelAudio?.model || "gpt-audio",voice:$("wizVoice")?.value || "coral"} : audioFields(key);
+      if (key) a.key=key;
+      return {aitunnelAudio:a};
+    }
     if (pid === "chatgpt_oauth") {
       const proxy = $("astOauthProxy")?.value.trim() || state?.config?.assistant?.openaiOauthProxy || "smart-auto";
       return { openaiOauthProxy: proxy };
@@ -6649,7 +6718,7 @@
         $("wizProxyHost").value = wCfg.geminiProxyHost !== undefined ? wCfg.geminiProxyHost : "smart-auto";
       }
       if ($("wizVoice") && document.activeElement !== $("wizVoice")) {
-        $("wizVoice").value = wPid === "openai" ? (wCfg.openaiVoice || wProv.defaultVoice || "marin") : (wCfg.voiceName || "Aoede");
+        $("wizVoice").value = wPid === "aitunnel_audio" ? (wCfg.aitunnelAudio?.voice || "coral") : wPid === "openai" ? (wCfg.openaiVoice || wProv.defaultVoice || "marin") : (wCfg.voiceName || "Aoede");
       }
       if ($("wizWakeEn")) $("wizWakeEn").checked = wCfg.wakeWordEnabled !== false;
       if ($("wizAudioRoute") && document.activeElement !== $("wizAudioRoute")) {
@@ -6853,7 +6922,7 @@
     const key = $("wizApiKey")?.value.trim() || "";
     const stored = state?.config?.assistant || null;
     const storedMode = stored?.mode;
-    const voiceModeStored = storedMode === "openai" || storedMode === "gemini";
+    const voiceModeStored = storedMode === "openai" || storedMode === "gemini" || storedMode === "aitunnel_audio";
     const mode = $("wizProvider")?.value || ((storedMode === "openai") ? "openai" : "gemini");
     const astPatch = {
       name: ($("wizName")?.value.trim()) || "Алиса",
@@ -6863,7 +6932,10 @@
     };
     if (!stored || voiceModeStored || wizProviderTouched) astPatch.mode = mode;
     if (!stored || wizProviderTouched) astPatch.enabled = true;
-    if (mode === "openai") {
+    if (mode === "aitunnel_audio") {
+      astPatch.aitunnelAudio={voice:$("wizVoice")?.value || "coral"};
+      if (key) astPatch.aitunnelAudio.key=key;
+    } else if (mode === "openai") {
       astPatch.openaiVoice = $("wizVoice")?.value || "marin";
       if (key) astPatch.openaiApiKey = key;
     } else {
@@ -6897,7 +6969,7 @@
       wizProviderTouched = true;
       applyProviderFields(pid);
       pushPartialConfig({ assistant: { mode: pid, enabled: true } },
-        pid === "openai" ? "Бэкенд ассистента: ChatGPT (OpenAI Realtime)" : "Встроенный ассистент");
+        pid === "aitunnel_audio" ? "Бэкенд: AITUNNEL GPT Audio" : pid === "openai" ? "Бэкенд ассистента: ChatGPT (OpenAI Realtime)" : "Встроенный ассистент");
       if (state) syncWizardTelemetry(state, false);
     });
   }

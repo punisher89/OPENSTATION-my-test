@@ -136,7 +136,7 @@
 
 namespace {
 
-constexpr const char* kFirmwareVersion = "2.0.44";
+constexpr const char* kFirmwareVersion = "2.0.45";
 constexpr const char* kBtExplicitOffPath = "/data/local/openstation/.bt_explicit_off";
 constexpr const char* kPostOtaWizardPath = "/data/local/openstation/post_ota_wizard.ver";
 constexpr const char* kLastBootedFwPath = "/data/local/openstation/.last_booted_fw_ver";
@@ -11637,6 +11637,12 @@ fi
                             rt.gateway_key == c.assistant.openai_api_key || rt.gateway_key == c.assistant.gemini_api_key))
                             return HttpResponse::json(R"({"error":"Для сервера нужен адрес wss:// и отдельный ключ"})",400);
                     }
+                    if (const auto* a = v.get("assistant"); a && a->get("aitunnelAudio")) {
+                        const auto& ap=c.assistant.aitunnel_audio;
+                        if (!ap.key.empty() && (ap.key==c.assistant.openai_api_key || ap.key==c.assistant.gemini_api_key ||
+                            ap.key==c.assistant.realtime.gateway_key))
+                            return HttpResponse::json(R"({"error":"Укажите отдельный ключ AITUNNEL"})",400);
+                    }
                     if (loc_v && loc_v->is_obj()) {
                         const bool coords_sent = loc_v->get("lat") || loc_v->get("lon");
                         if (!coords_sent && c.location.city != prev_loc_city) {
@@ -11683,7 +11689,7 @@ fi
                 // values that the next session silently overrides.
                 if (const auto* ast = v.get("assistant"); ast && ast->is_obj()) {
                     const auto persona = plugins.get_plugin_json("live-personas");
-                    if (persona.get("enabled") && persona.get("enabled")->as_bool(false)) {
+                    if (c.assistant.mode != "aitunnel_audio" && persona.get("enabled") && persona.get("enabled")->as_bool(false)) {
                         auto args = json::Value::make_obj();
                         if (assistant_name_changed || (ast->get("applyPersona") && ast->get("applyPersona")->as_bool(false)))
                             args["name"] = json::Value::make_str(c.assistant.name);
@@ -11749,6 +11755,7 @@ fi
                             def_ast.gemini_api_key = c.assistant.gemini_api_key;
                             def_ast.gemini_proxy_host = c.assistant.gemini_proxy_host;
                             def_ast.openai_api_key = c.assistant.openai_api_key;
+                            def_ast.aitunnel_audio.key = c.assistant.aitunnel_audio.key;
                             def_ast.realtime.endpoint = c.assistant.realtime.endpoint;
                             def_ast.realtime.gateway_key = c.assistant.realtime.gateway_key;
                             def_ast.openai_proxy_host = c.assistant.openai_proxy_host;
@@ -12671,7 +12678,7 @@ fi
                 }
                 // Backend: explicit "provider", else non-empty OpenAI fields, else the
                 // saved mode (or chatgpt_oauth routing), else Gemini.
-                std::string provider = c.assistant.mode == "openai"
+                std::string provider = c.assistant.mode == "aitunnel_audio" ? "aitunnel_audio" : c.assistant.mode == "openai"
                     ? "openai"
                     : ((c.assistant.mode == "gemini" && c.assistant.routing == "chatgpt_oauth")
                            ? "chatgpt_oauth"
@@ -12695,7 +12702,34 @@ fi
                     const bool openai_fields = !oa_key.empty() || v.get("openaiModel") != nullptr;
                     if (v.get("provider") == nullptr && openai_fields) provider = "openai";
                 }
-                if (provider != "openai" && provider != "gemini" && provider != "chatgpt_oauth") provider = "gemini";
+                if (provider != "openai" && provider != "gemini" && provider != "chatgpt_oauth" && provider != "aitunnel_audio") provider = "gemini";
+                if (provider == "aitunnel_audio") {
+                    auto prefs=c.assistant.aitunnel_audio;
+                    if (const auto* a=v.get("aitunnelAudio"); a && a->is_obj()) prefs.read(*a);
+                    using namespace aitunnel_audio;
+                    auto pr=Value::make_obj();
+                    pr["provider"]=Value::make_str("aitunnel_audio");
+                    const auto t0=std::chrono::steady_clock::now();
+                    std::string err;
+                    bool ok=false;
+                    int status=0;
+                    if (!AitunnelAudioPreferences::valid_key(prefs.key)) err="Укажите отдельный ключ AITUNNEL.";
+                    else {
+                        auto messages=Value::make_arr();
+                        messages.push(message("user","Скажи: привет."));
+                        const auto response=http_perform(request(prefs,messages,&g_stop));
+                        status=response.status_code;
+                        Reply reply;
+                        ok=parse_reply(response,reply,err);
+                    }
+                    pr["ok"]=Value::make_bool(ok);
+                    pr["code"]=Value::make_int(status);
+                    pr["model"]=Value::make_str(prefs.model);
+                    pr["error"]=Value::make_str(err);
+                    pr["latencyMs"]=Value::make_int(std::chrono::duration_cast<std::chrono::milliseconds>(
+                        std::chrono::steady_clock::now()-t0).count());
+                    return HttpResponse::json(pr.dump(-1),200);
+                }
                 if (provider == "chatgpt_oauth") {
                     const auto t0 = std::chrono::steady_clock::now();
                     std::string proxy = c.assistant.openai_oauth_proxy;

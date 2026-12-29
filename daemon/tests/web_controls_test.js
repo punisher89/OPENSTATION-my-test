@@ -1448,3 +1448,23 @@ test("Realtime profiles round trip independently and isolate the gateway key", (
   $("astRtServer").value="direct";
   assert.deepEqual({...ctx.rtServer()},{gateway:false});
 });
+
+test("AITUNNEL audio UI uses an isolated key, model, voice and prompt", () => {
+  const html=fs.readFileSync(path.join(__dirname,"../web_ui/index.html"),"utf8");
+  assert.match(html,/value="aitunnel_audio"/);
+  assert.match(html,/id="astAudioProfile"[\s\S]*?value="katyusha"/);
+  assert.match(html,/id="astAudioPromptMode"[\s\S]*?value="custom"/);
+  const fields=fragment("app.js","  function audioFields(","  function rtVisibility()");
+  const nodes={astModel:{value:"gpt-audio-mini"},astVoice:{value:"alloy"},astAudioProfile:{value:"katyusha"},
+    astAudioPromptMode:{value:"custom"},astAudioPrompt:{value:"Мой текст"},astAudioPanel:{},astAudioClearKey:{}};
+  const context={ $:id=>nodes[id], state:{config:{assistant:{aitunnelAudio:{keySet:true}}}} };
+  const make=vm.runInNewContext(fields+"\naudioFields",context);
+  const patch=make("sk-aitunnel-test");
+  assert.equal(patch.model,"gpt-audio-mini"); assert.equal(patch.voice,"alloy");
+  assert.equal(patch.profile,"katyusha"); assert.equal(patch.customPrompt,"Мой текст");
+  assert.equal(patch.key,"sk-aitunnel-test");
+  assert.equal(make("").key,undefined);
+  const src=fs.readFileSync(path.join(__dirname,"../web_ui/app.js"),"utf8");
+  assert.match(src,/ast\.aitunnelAudio = audioFields\(newKey\)/);
+  assert.match(src,/return \{aitunnelAudio:a\}/);
+});

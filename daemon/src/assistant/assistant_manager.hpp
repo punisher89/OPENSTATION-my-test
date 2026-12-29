@@ -209,6 +209,8 @@ private:
     void run_turn(uint64_t sid, TriggerSource src, std::string initial_text,
                   AssistantConfig cfg_snap, bool announcement,
                   std::vector<ContextTurn> replay_context, SessionStyle style);
+    void run_aitunnel_audio(TriggerSource src, std::string text,
+                            const AssistantConfig& cfg, bool announcement, SessionStyle style);
     bool route_turn(uint64_t sid, TriggerSource& src, std::string& text,
                     AssistantConfig& cfg, bool announcement, SessionStyle style);
     std::vector<int16_t> capture_voice_for_chat(TriggerSource src,
