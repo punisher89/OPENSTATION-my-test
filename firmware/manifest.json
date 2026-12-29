@@ -4,46 +4,46 @@
   "channel": "max",
   "device": "yandexstation_2",
   "isBeta": false,
-  "version": "2.0.43",
+  "version": "2.0.45",
   "autonomous": true,
-  "changelog": "ГАНВЭСТ: исправлено отображение звёзд в бегущей строке и синхронизация переключателя. Лаунчер 2.0.42 сохранён.",
-  "buildTimeUtc": "2026-12-27T04:49:54Z",
+  "changelog": "ГАНВЭСТ, Realtime и отдельный AITUNNEL GPT Audio с профилем Катюша. Тест Max.",
+  "buildTimeUtc": "2026-12-29T13:56:10Z",
   "files": {
     "daemon": {
       "fileName": "openstationd",
-      "size": 17937136,
-      "sha256": "124d16ef7275ec7f719b4b129844ed5f5d47588805b366cb9dedb50d7d603a00",
-      "url": "https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.43/openstationd"
+      "size": 18031792,
+      "sha256": "5bd6fa8ef36dc768d75eebfd989c79a7ec5219baca6a95491fc2804b57d270cd",
+      "url": "https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.45-aitunnel/openstationd"
     },
     "bootlogod": {
       "fileName": "bootlogod",
       "size": 672128,
       "sha256": "72340c7336b621b9d30aad82488745869b24f0c79fa384ffbf09f16b0970f1e2",
-      "url": "https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.43/bootlogod"
+      "url": "https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.45-aitunnel/bootlogod"
     },
     "launcher": {
       "fileName": "OpenStationLauncher.apk",
       "size": 30959702,
       "sha256": "1344cd1004212a63301fe227ccae6a3ce2b1be2835dfa3a4eff09215278954f6",
-      "url": "https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.43/OpenStationLauncher.apk"
+      "url": "https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.45-aitunnel/OpenStationLauncher.apk"
     },
     "ime": {
       "fileName": "OpenStationIME.apk",
       "size": 685999,
       "sha256": "ca8ee61a0757cb9a43abe0c93874cf8356ac483bedf02dc9a1766e867367157b",
-      "url": "https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.43/OpenStationIME.apk"
+      "url": "https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.45-aitunnel/OpenStationIME.apk"
     },
     "bootanimation": {
       "fileName": "bootanimation.zip",
       "size": 6709382,
       "sha256": "8fa9b41c8cefc5597c87f4bec33eb7dfa6889fea0b9a327ae6c8a3b4aa8c0b86",
-      "url": "https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.43/bootanimation.zip"
+      "url": "https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.45-aitunnel/bootanimation.zip"
     },
     "bootlogo": {
       "fileName": "logo.img",
       "size": 2252608,
       "sha256": "349bfd8074c83e7ddc8ef51bc88b9d3d93a3118871e1442866f1e82f17ffc444",
-      "url": "https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.43/logo.img"
+      "url": "https://github.com/punisher89/OPENSTATION-my-test/releases/download/max-v2.0.45-aitunnel/logo.img"
     }
   }
 }
